@@ -47,7 +47,7 @@ function validatedHttpsOrigin(environment, name, errors) {
   }
 }
 
-export function createProductionStartupPlan(_environment) {
+export function createProductionStartupPlan(environment) {
   const preflightPlan = [
     Object.freeze({
       arguments: ['scripts/preflight-v2-cutover.mjs'],
@@ -74,6 +74,10 @@ export function createProductionStartupPlan(_environment) {
       label: 'application server',
     }),
   ]
+
+  if (value(environment, 'RUN_MIGRATIONS_ON_START') === 'false') {
+    return Object.freeze(serverPlan)
+  }
 
   return Object.freeze([...preflightPlan, ...migrationPlan, ...serverPlan])
 }

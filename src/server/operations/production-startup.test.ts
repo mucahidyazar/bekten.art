@@ -71,6 +71,21 @@ describe('production startup contract', () => {
     ])
   })
 
+  it('starts the app with a restricted runtime login after a separate migration', () => {
+    expect(
+      createProductionStartupPlan({
+        ...completeEnvironment,
+        RUN_MIGRATIONS_ON_START: 'false',
+      }),
+    ).toEqual([
+      {
+        arguments: ['server.js'],
+        command: process.execPath,
+        label: 'application server',
+      },
+    ])
+  })
+
   it('never schedules a removed legacy storage cutover', () => {
     const environmentWithStaleLegacyFlags = {
       ...completeEnvironment,

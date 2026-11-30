@@ -63,11 +63,12 @@ and container-build gates in GitHub Actions.
 
 ## Database and production
 
-Prisma migrations live in `prisma/migrations`; the V2 cutover contains explicit
-one-way removal migrations. The production container validates legacy media and
-content coverage before running `prisma migrate deploy`, then starts the
-standalone Next.js server. Take and restore-test a PostgreSQL backup before
-every data or schema cutover.
+Prisma migrations live in `prisma/migrations`. On Coolify, set
+`RUN_MIGRATIONS_ON_START=false` and use the dedicated application role in
+`DATABASE_URL`. Before releasing a schema change, run the V2 preflight and
+`prisma migrate deploy` with the separate migration identity. The container
+continues to run both steps by default for deployments that use a migration-capable
+connection. Take and restore-test a PostgreSQL backup before each schema cutover.
 
 - `GET /api/health` is the dependency-free liveness probe.
 - `GET /api/ready` verifies the production contract, PostgreSQL and Garage
