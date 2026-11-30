@@ -10,5 +10,6 @@ playwright-report
 test-results
 *.log
 Dockerfile*
+!Dockerfile.prod
 docker-compose*.yml
 docs

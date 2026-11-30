@@ -111,8 +111,8 @@
     "@typescript-eslint/eslint-plugin": "^8.66.0",
     "@typescript-eslint/parser": "^8.66.0",
     "@vitejs/plugin-react": "^6.0.5",
-    "@vitest/coverage-istanbul": "4.1.10",
-    "@vitest/coverage-v8": "4.1.10",
+    "@vitest/coverage-istanbul": "4.1.12",
+    "@vitest/coverage-v8": "4.1.12",
     "autoprefixer": "^10.5.4",
     "commitizen": "^4.3.2",
     "cz-conventional-changelog": "^3.3.0",
@@ -128,7 +128,7 @@
     "prisma": "^7.9.1",
     "tailwindcss": "^4.3.3",
     "typescript": "5.9.3",
-    "vitest": "4.1.10"
+    "vitest": "4.1.12"
   },
   "config": {
     "commitizen": {

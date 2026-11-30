@@ -36,7 +36,31 @@ RUN --mount=type=cache,id=bekten-pnpm-store,target=/pnpm/store,sharing=locked \
 COPY prisma /seed-runtime/prisma
 RUN cd /seed-runtime && pnpm exec prisma generate --schema=prisma/schema.prisma
 
+# Browser and migration checks use a disposable PostgreSQL instance inside the build.
+FROM node:24-bookworm-slim AS verification
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1 PLAYWRIGHT_BROWSERS_PATH=/opt/playwright
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends postgresql postgresql-client libpq-dev openssl \
+  && rm -rf /var/lib/apt/lists/* \
+  && corepack enable \
+  && corepack prepare pnpm@11.21.0 --activate
+COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml prisma.config.ts ./
+COPY --chown=node:node prisma ./prisma
+COPY --chown=node:node scripts/migration-runtime/package.json ./scripts/migration-runtime/
+COPY --chown=node:node scripts/seed-runtime/package.json ./scripts/seed-runtime/
+RUN chown node:node /app
+USER node
+RUN pnpm install --frozen-lockfile
+USER root
+RUN /app/node_modules/.bin/playwright install --with-deps chromium
+COPY --chown=node:node . .
+USER node
+RUN pnpm audit --audit-level=high
+RUN --network=none sh scripts/check-release.sh && touch /tmp/tests-passed
+
 FROM base AS builder
+RUN --mount=type=bind,from=verification,source=/tmp/tests-passed,target=/tmp/tests-passed test -f /tmp/tests-passed
 
 ARG NEXT_PUBLIC_APP_URL=https://bekten.art
 ARG NEXT_PUBLIC_GOOGLE_ANALYTICS_ID
