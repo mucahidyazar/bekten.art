@@ -137,7 +137,7 @@ describe('V2 cleanup contract', () => {
     expect(source('eslint.config.mjs')).not.toMatch(/backup\/\*\*/)
     expect(source('vitest.config.mts')).not.toMatch(/backup\/\*\*/)
 
-    const runtimeFiles = ['src', 'e2e', 'scripts', 'prisma']
+    const runtimeFiles = ['src', 'e2e', 'scripts', 'drizzle']
       .flatMap(directory => [...filesUnder(directory)])
       .filter(path => path !== 'src/v2-cleanup.test.ts')
 
