@@ -1,6 +1,6 @@
 import {unstable_noStore as noStore} from 'next/cache'
 
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 
 type AppLocale = 'en' | 'tr' | 'ru' | 'ky'
 
@@ -90,6 +90,6 @@ export async function getPublicContactInfo(locale: AppLocale) {
   noStore()
 
   return createPublicContactRepository({
-    contactInfo: prisma.contactInfo,
+    contactInfo: projectQueries.contactInfo,
   } as unknown as ContactDatabase).find(locale)
 }

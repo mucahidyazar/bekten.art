@@ -3,38 +3,44 @@ import 'dotenv/config'
 import {randomUUID} from 'node:crypto'
 
 import {expect, test} from '@playwright/test'
+import {eq} from 'drizzle-orm'
 
-import {prisma} from '../src/lib/db'
+import {createDatabase} from '../src/db/client.ts'
+import {sessions, users} from '../src/db/schema/index.ts'
 
 const sessionToken = `e2e-${randomUUID()}`
 const studioEmail = 'e2e-owner@example.test'
 const dashboardBaseUrl =
   process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3000'
 
+const database = createDatabase(process.env.DATABASE_URL!)
+
 test.beforeAll(async () => {
-  const editor = await prisma.user.create({
-    data: {
+  const [editor] = await database.db
+    .insert(users)
+    .values({
       acceptedAt: new Date(),
       email: studioEmail,
       emailVerified: new Date(),
       name: 'E2E Studio Owner',
       role: 'OWNER',
       studioStatus: 'ACTIVE',
-    },
-    select: {id: true},
-  })
+    })
+    .returning({id: users.id})
 
-  await prisma.session.create({
-    data: {
-      expires: new Date(Date.now() + 30 * 60 * 1000),
-      sessionToken,
-      userId: editor.id,
-    },
+  await database.db.insert(sessions).values({
+    expires: new Date(Date.now() + 30 * 60 * 1000),
+    sessionToken,
+    userId: editor.id,
   })
 })
 
 test.afterAll(async () => {
-  await prisma.user.deleteMany({where: {email: studioEmail}})
+  try {
+    await database.db.delete(users).where(eq(users.email, studioEmail))
+  } finally {
+    await database.client.end({timeout: 2})
+  }
 })
 
 test.beforeEach(async ({context}) => {

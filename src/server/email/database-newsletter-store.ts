@@ -3,7 +3,7 @@ import type {NewsletterStore} from './newsletter-service'
 type IdentifierRow = Readonly<{id: string}>
 
 type NewsletterTransaction = Readonly<{
-  $queryRaw: <Result>(
+  queryRows: <Result>(
     strings: TemplateStringsArray,
     ...values: readonly unknown[]
   ) => Promise<Result>
@@ -17,7 +17,7 @@ type NewsletterTransaction = Readonly<{
 }>
 
 export type NewsletterDatabase = Readonly<{
-  $transaction: <Result>(
+  transaction: <Result>(
     callback: (transaction: NewsletterTransaction) => Promise<Result>,
   ) => Promise<Result>
 }>
@@ -29,8 +29,8 @@ export function createDatabaseNewsletterStore(
 ): NewsletterStore {
   return Object.freeze({
     async activate(input) {
-      return database.$transaction(async transaction => {
-        const activated = await transaction.$queryRaw<IdentifierRow[]>`
+      return database.transaction(async transaction => {
+        const activated = await transaction.queryRows<IdentifierRow[]>`
           UPDATE newsletter_subscribers
           SET
             status = 'ACTIVE'::"NewsletterStatus",
@@ -65,11 +65,11 @@ export function createDatabaseNewsletterStore(
       })
     },
     async requestSubscription(input) {
-      return database.$transaction(async transaction => {
+      return database.transaction(async transaction => {
         const cooldownStartedAt = new Date(
           input.consentedAt.getTime() - RESEND_COOLDOWN_MS,
         )
-        const accepted = await transaction.$queryRaw<IdentifierRow[]>`
+        const accepted = await transaction.queryRows<IdentifierRow[]>`
           INSERT INTO newsletter_subscribers (
             id,
             email,
@@ -144,7 +144,7 @@ export function createDatabaseNewsletterStore(
       })
     },
     async unsubscribe(input) {
-      return database.$transaction(async transaction => {
+      return database.transaction(async transaction => {
         const updated = await transaction.newsletterSubscriber.updateMany({
           data: {
             confirmationTokenHash: null,

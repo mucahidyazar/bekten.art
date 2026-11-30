@@ -1,9 +1,7 @@
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
-import {PrismaPg} from '@prisma/adapter-pg'
-import {PrismaClient} from '@prisma/client'
-
+import {connectDatabase} from './db/connect.mjs'
 import {executeVerifiedInstagramSeed} from './lib/verified-instagram-content.mjs'
 
 function createDatabase(environment) {
@@ -13,10 +11,7 @@ function createDatabase(environment) {
     throw new Error('VERIFIED_INSTAGRAM_DATABASE_CONFIGURATION_INVALID')
   }
 
-  return new PrismaClient({
-    adapter: new PrismaPg({connectionString}),
-    log: ['error'],
-  })
+  return connectDatabase(connectionString)
 }
 
 async function main(environment = process.env) {
@@ -29,7 +24,7 @@ async function main(environment = process.env) {
       `Verified Instagram seed complete: ${result.created} created, ${result.existing} preserved, ${result.sources} verified sources, ${result.rejected} rejected.`,
     )
   } finally {
-    await database.$disconnect()
+    await database.close()
   }
 }
 

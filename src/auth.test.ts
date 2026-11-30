@@ -1,18 +1,23 @@
+import {PgDialect} from 'drizzle-orm/pg-core'
 import {describe, expect, it, vi} from 'vitest'
 
-const prisma = vi.hoisted(() => ({
-  $transaction: vi.fn(),
-  auditEvent: {
-    create: vi.fn(),
-  },
-  user: {
-    findUnique: vi.fn(),
-    updateMany: vi.fn(),
-  },
+const mocks = vi.hoisted(() => ({
+  transaction: vi.fn(),
+  values: vi.fn(),
+  set: vi.fn(),
+  where: vi.fn(),
 }))
+const database = {
+  transaction: mocks.transaction,
+  insert: vi.fn(() => ({values: mocks.values})),
+  update: vi.fn(() => ({set: mocks.set})),
+}
 const getServerSession = vi.hoisted(() => vi.fn())
 
-vi.mock('@/lib/db', () => ({prisma}))
+vi.mock('@/db', () => ({db: () => database}))
+vi.mock('@auth/drizzle-adapter', () => ({
+  DrizzleAdapter: () => ({deleteSession: vi.fn(), getSessionAndUser: vi.fn()}),
+}))
 vi.mock('next-auth', async () => ({
   ...(await vi.importActual<typeof import('next-auth')>('next-auth')),
   getServerSession,
@@ -153,9 +158,8 @@ describe('auth options', () => {
   })
 
   it('audits successful sign-in and sign-out lifecycle events', async () => {
-    prisma.$transaction.mockImplementation(async callback =>
-      callback({auditEvent: prisma.auditEvent, user: prisma.user}),
-    )
+    mocks.transaction.mockImplementation(callback => callback(database))
+    mocks.set.mockReturnValue({where: mocks.where})
     const authOptions = (await import('./auth')).getAuthOptions()
 
     await authOptions.events?.signIn?.({
@@ -172,38 +176,38 @@ describe('auth options', () => {
       token: {},
     })
 
-    expect(prisma.auditEvent.create).toHaveBeenNthCalledWith(1, {
-      data: expect.objectContaining({
+    expect(mocks.values).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
         action: 'studio.sign-in.completed',
         actorUserId: 'owner-1',
       }),
+    )
+    expect(mocks.set).toHaveBeenNthCalledWith(1, {
+      acceptedAt: expect.any(Date),
+      studioStatus: 'ACTIVE',
+      suspendedAt: null,
     })
-    expect(prisma.user.updateMany).toHaveBeenNthCalledWith(1, {
-      data: {
-        acceptedAt: expect.any(Date),
-        studioStatus: 'ACTIVE',
-        suspendedAt: null,
-      },
-      where: {
-        id: 'owner-1',
-        role: {in: ['EDITOR', 'OWNER', 'ADMIN']},
-        studioStatus: 'INVITED',
-      },
+    expect(mocks.set).toHaveBeenNthCalledWith(2, {
+      last_sign_in_at: expect.any(Date),
     })
-    expect(prisma.user.updateMany).toHaveBeenNthCalledWith(2, {
-      data: {last_sign_in_at: expect.any(Date)},
-      where: {
-        id: 'owner-1',
-        role: {in: ['EDITOR', 'OWNER', 'ADMIN']},
-        studioStatus: 'ACTIVE',
-      },
-    })
-    expect(prisma.auditEvent.create).toHaveBeenNthCalledWith(2, {
-      data: expect.objectContaining({
+    const dialect = new PgDialect({casing: 'snake_case'})
+
+    expect(
+      mocks.where.mock.calls.map(
+        ([condition]) => dialect.sqlToQuery(condition).params,
+      ),
+    ).toEqual([
+      ['owner-1', 'EDITOR', 'OWNER', 'ADMIN', 'INVITED'],
+      ['owner-1', 'EDITOR', 'OWNER', 'ADMIN', 'ACTIVE'],
+    ])
+    expect(mocks.values).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
         action: 'studio.sign-out.completed',
         actorUserId: 'owner-1',
       }),
-    })
+    )
   })
 
   it('provides the configured options to server-side session reads', async () => {

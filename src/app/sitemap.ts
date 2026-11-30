@@ -1,6 +1,6 @@
 import {MetadataRoute} from 'next'
 
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 import {
   APP_LOCALES,
   localizedAlternates,
@@ -186,11 +186,11 @@ async function dynamicEntries(
 ): Promise<MetadataRoute.Sitemap> {
   const [artworks, collections, exhibitions, journalEntries, pressEntries] =
     await Promise.all([
-      prisma.artwork.findMany(PUBLISHED_ENTITY_QUERY),
-      prisma.collection.findMany(PUBLISHED_ENTITY_QUERY),
-      prisma.exhibition.findMany(PUBLISHED_ENTITY_QUERY),
-      prisma.journalEntry.findMany(PUBLISHED_ENTITY_QUERY),
-      prisma.pressItem.findMany(PUBLISHED_ENTITY_QUERY),
+      projectQueries.artwork.findMany(PUBLISHED_ENTITY_QUERY),
+      projectQueries.collection.findMany(PUBLISHED_ENTITY_QUERY),
+      projectQueries.exhibition.findMany(PUBLISHED_ENTITY_QUERY),
+      projectQueries.journalEntry.findMany(PUBLISHED_ENTITY_QUERY),
+      projectQueries.pressItem.findMany(PUBLISHED_ENTITY_QUERY),
     ])
   const groups: readonly EntityGroup[] = [
     {entityType: 'ARTWORK', path: '/works', rows: artworks},
@@ -207,7 +207,7 @@ async function dynamicEntries(
 
   if (entityIds.length === 0) return []
 
-  const revisions = await prisma.contentRevision.findMany({
+  const revisions = await projectQueries.contentRevision.findMany({
     orderBy: [{entityId: 'asc'}, {version: 'desc'}, {createdAt: 'desc'}],
     select: {
       createdAt: true,

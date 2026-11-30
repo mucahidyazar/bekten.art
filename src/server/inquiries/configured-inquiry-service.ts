@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto'
 
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 import {consumeConfiguredRateLimit} from '@/server/auth/configured-rate-limit'
 
 import {
@@ -10,7 +10,7 @@ import {
 import {createInquiryService} from './inquiry-service'
 
 const persistence = createDatabaseInquiryPersistence(
-  prisma as unknown as InquiryDatabase,
+  projectQueries as unknown as InquiryDatabase,
 )
 
 const inquiryService = createInquiryService({

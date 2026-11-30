@@ -7,7 +7,7 @@ const jobId = 'b8f73ce3-8272-4691-bce8-dde03e6a9489'
 
 function database() {
   return {
-    $queryRaw: vi.fn().mockResolvedValue([{id: jobId}]),
+    queryRows: vi.fn().mockResolvedValue([{id: jobId}]),
     feedback: {findUnique: vi.fn().mockResolvedValue(null)},
     inquiry: {findUnique: vi.fn().mockResolvedValue(null)},
     newsletterSubscriber: {findUnique: vi.fn().mockResolvedValue(null)},
@@ -22,14 +22,18 @@ describe('database outbox store', () => {
     const client = database()
     const store = createDatabaseOutboxStore(client)
 
-    await store.claim({
+    client.queryRows.mockResolvedValueOnce([
+      {id: jobId, lockedAt: '2026-08-09 12:00:00.000'},
+    ])
+    const claimed = await store.claim({
       lockExpiredBefore: new Date('2026-08-09T11:55:00.000Z'),
       now,
       workerId: 'worker-1',
     })
 
-    expect(client.$queryRaw).toHaveBeenCalledOnce()
-    const values = client.$queryRaw.mock.calls[0]?.slice(1)
+    expect(claimed).toEqual({id: jobId, lockedAt: now})
+    expect(client.queryRows).toHaveBeenCalledOnce()
+    const values = client.queryRows.mock.calls[0]?.slice(1)
 
     expect(values).toContain('worker-1')
     expect(values).toContain(now)

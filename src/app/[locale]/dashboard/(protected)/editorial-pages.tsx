@@ -11,7 +11,7 @@ import {
   type EditorialListEntry,
 } from '@/components/studio/editorial-entry-list'
 import {EditorialRevisionHistory} from '@/components/studio/editorial-revision-history'
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 import {
   editorialLocaleSchema,
   editorialStatusSchema,
@@ -119,14 +119,14 @@ export async function StudioEditorialEditorPage({
     entityId
       ? repositoryFor(entityType).findById(uuidSchema.parse(entityId))
       : null,
-    prisma.mediaObject.findMany({
+    projectQueries.mediaObject.findMany({
       orderBy: [{createdAt: 'desc'}, {id: 'desc'}],
       select: {filename: true, id: true},
       take: 100,
       where: {provider: 'garage', status: 'READY', visibility: 'PUBLIC'},
     }),
     entityId
-      ? prisma.contentRevision.findMany({
+      ? projectQueries.contentRevision.findMany({
           orderBy: [{version: 'desc'}, {id: 'desc'}],
           select: {
             createdAt: true,

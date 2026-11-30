@@ -207,7 +207,7 @@ function fixture(
     pressItem: {findMany: vi.fn(async () => input.pressItems ?? [])},
   }
   const database = {
-    $transaction: vi.fn(async callback => callback(transaction)),
+    transaction: vi.fn(async callback => callback(transaction)),
   } as unknown as PublicEditorialDatabase
 
   return {
@@ -444,7 +444,7 @@ describe('database public editorial reader', () => {
 
     await expect(reader.listWorks('de' as 'en')).rejects.toThrow()
     await expect(reader.getWork('en', '../draft')).rejects.toThrow()
-    expect(database.$transaction).not.toHaveBeenCalled()
+    expect(database.transaction).not.toHaveBeenCalled()
   })
 
   it('builds collection details with only published works assigned by snapshot', async () => {
@@ -562,7 +562,7 @@ describe('database public editorial reader', () => {
   it('redacts database failure details behind a stable read error', async () => {
     const {database, reader} = fixture()
 
-    vi.mocked(database.$transaction).mockRejectedValueOnce(
+    vi.mocked(database.transaction).mockRejectedValueOnce(
       new Error('postgres://secret@internal-host'),
     )
 

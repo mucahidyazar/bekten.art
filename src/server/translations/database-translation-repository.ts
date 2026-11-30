@@ -19,7 +19,7 @@ type TranslationTransaction = Readonly<{
   }>
 }>
 type TranslationDatabase = Readonly<{
-  $transaction: <Result>(
+  transaction: <Result>(
     callback: (transaction: TranslationTransaction) => Promise<Result>,
   ) => Promise<Result>
   uiTranslationOverride: Readonly<{
@@ -97,7 +97,7 @@ function createDatabaseTranslationRepository(
   async function replaceKey(input: ReplaceTranslationKeyInput) {
     const parsed = replaceKeySchema.parse(input)
 
-    await database.$transaction(async transaction => {
+    await database.transaction(async transaction => {
       await transaction.uiTranslationOverride.deleteMany({
         where: {key: parsed.key},
       })

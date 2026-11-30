@@ -130,7 +130,7 @@ describe('verified Instagram editorial seed', () => {
       outboxJob: {create: vi.fn().mockResolvedValue({id: 'job'})},
     }
     const database = {
-      $transaction: vi.fn(callback => callback(transaction)),
+      transaction: vi.fn(callback => callback(transaction)),
       instagramPost: {findMany: vi.fn().mockResolvedValue([sourceRow()])},
     }
 

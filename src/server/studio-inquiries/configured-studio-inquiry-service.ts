@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto'
 
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 
 import {
   createDatabaseStudioInquiryService,
@@ -9,6 +9,6 @@ import {
 
 export const configuredStudioInquiryService =
   createDatabaseStudioInquiryService(
-    prisma as unknown as StudioInquiryDatabase,
+    projectQueries as unknown as StudioInquiryDatabase,
     {generateId: randomUUID},
   )

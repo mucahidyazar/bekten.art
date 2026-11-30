@@ -1,9 +1,7 @@
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
-import {PrismaPg} from '@prisma/adapter-pg'
-import {PrismaClient} from '@prisma/client'
-
+import {connectDatabase} from './db/connect.mjs'
 import {executeDemoSeedPlan} from './lib/v2-demo-seed.mjs'
 
 const E2E_FIXTURE_CONFIRMATION = 'bekten-art-e2e-fixtures'
@@ -24,10 +22,7 @@ function createDatabase(environment) {
     throw new Error('E2E_FIXTURES_DATABASE_CONFIGURATION_INVALID')
   }
 
-  return new PrismaClient({
-    adapter: new PrismaPg({connectionString}),
-    log: ['error'],
-  })
+  return connectDatabase(connectionString)
 }
 
 async function seedE2EFixtures({
@@ -59,7 +54,7 @@ async function main(environment = process.env) {
       `E2E fixtures ready: ${result.created} created, ${result.existing} preserved.\n`,
     )
   } finally {
-    await database.$disconnect()
+    await database.close()
   }
 }
 

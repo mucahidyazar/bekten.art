@@ -1,5 +1,6 @@
 import {z} from 'zod'
 
+import {isUniqueViolation} from '@/db/table-queries'
 import {uuidSchema} from '@/server/content/domain'
 import {artworkEditSchema} from '@/server/editorial-content'
 
@@ -31,7 +32,7 @@ type InquiryDatabaseTransaction = Readonly<{
 }>
 
 export type InquiryDatabase = Readonly<{
-  $transaction: <Result>(
+  transaction: <Result>(
     callback: (transaction: InquiryDatabaseTransaction) => Promise<Result>,
   ) => Promise<Result>
 }>
@@ -115,15 +116,6 @@ const inquiryRecordSchema = z.discriminatedUnion('type', [
     .strict(),
 ])
 const revisionSchema = z.object({snapshot: z.unknown()}).passthrough()
-
-function duplicateError(error: unknown) {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    error.code === 'P2002'
-  )
-}
 
 function calendarDate(value: string) {
   return new Date(`${value}T00:00:00.000Z`)
@@ -216,7 +208,7 @@ export function createDatabaseInquiryPersistence(
     execute<Result>(
       work: (transaction: InquiryTransaction) => Promise<Result>,
     ) {
-      return database.$transaction(async transaction => {
+      return database.transaction(async transaction => {
         const scope = Object.freeze({scope: 'database-inquiry'})
 
         transactions.set(scope, transaction)
@@ -239,7 +231,7 @@ export function createDatabaseInquiryPersistence(
 
         return 'CREATED' as const
       } catch (error) {
-        if (duplicateError(error)) return 'DUPLICATE' as const
+        if (isUniqueViolation(error)) return 'DUPLICATE' as const
 
         throw error
       }

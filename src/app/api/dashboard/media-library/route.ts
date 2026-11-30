@@ -2,7 +2,8 @@ import {NextResponse} from 'next/server'
 
 import {z} from 'zod'
 
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
+import {isUniqueViolation} from '@/db/table-queries'
 import {isSameOriginMutation} from '@/server/auth/mutation-origin'
 import {configuredMediaLibraryService} from '@/server/media-library/configured-media-library'
 import {mediaLibraryCommandSchema} from '@/server/media-library/media-library-service'
@@ -13,15 +14,13 @@ import {
   isStudioOwnerRole,
 } from '@/server/studio-auth/roles'
 
-import type {Prisma} from '@prisma/client'
+import type {Conditions} from '@/db/table-queries'
 
 const MAX_COMMAND_BYTES = 16 * 1024
 const MEDIA_PAGE_SIZE = 100
-const mediaPageQuerySchema = z
-  .object({cursor: z.uuid().optional()})
-  .strict()
+const mediaPageQuerySchema = z.object({cursor: z.uuid().optional()}).strict()
 
-function mediaVisibilityWhere(canDelete: boolean): Prisma.MediaObjectWhereInput {
+function mediaVisibilityWhere(canDelete: boolean): Conditions {
   return canDelete
     ? {
         provider: 'garage',
@@ -85,10 +84,7 @@ function errorResponse(error: unknown) {
     code === 'MEDIA_FOLDER_NOT_EMPTY' ||
     code === 'MEDIA_FOLDER_TREE_INVALID' ||
     code === 'MEDIA_VERSION_CONFLICT' ||
-    (typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === 'P2002')
+    isUniqueViolation(error)
   ) {
     return NextResponse.json(
       {
@@ -116,10 +112,8 @@ export async function GET(request: Request) {
     })
     const where = mediaVisibilityWhere(isStudioOwnerRole(user.role))
     const [rows, total] = await Promise.all([
-      prisma.mediaObject.findMany({
-        ...(query.cursor
-          ? {cursor: {id: query.cursor}, skip: 1}
-          : {}),
+      projectQueries.mediaObject.findMany({
+        ...(query.cursor ? {cursor: {id: query.cursor}, skip: 1} : {}),
         orderBy: [{createdAt: 'desc'}, {id: 'desc'}],
         select: {
           createdAt: true,
@@ -136,11 +130,11 @@ export async function GET(request: Request) {
         take: MEDIA_PAGE_SIZE + 1,
         where,
       }),
-      prisma.mediaObject.count({where}),
+      projectQueries.mediaObject.count({where}),
     ])
     const items = rows.slice(0, MEDIA_PAGE_SIZE)
     const nextCursor =
-      rows.length > MEDIA_PAGE_SIZE ? items.at(-1)?.id ?? null : null
+      rows.length > MEDIA_PAGE_SIZE ? (items.at(-1)?.id ?? null) : null
 
     return NextResponse.json(
       {

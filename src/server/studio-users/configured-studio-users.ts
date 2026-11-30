@@ -1,4 +1,4 @@
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 import {getRequiredAuthSecret} from '@/server/auth/request-context'
 
 import {createDatabaseStudioUserStore} from './database-studio-user-store'
@@ -17,7 +17,7 @@ let configured: ReturnType<typeof createStudioUserService> | undefined
 
 export function getConfiguredStudioUsers() {
   configured ??= createStudioUserService(
-    createDatabaseStudioUserStore(prisma as never, {
+    createDatabaseStudioUserStore(projectQueries as never, {
       appUrl: appUrl(),
       secret: getRequiredAuthSecret(),
     }),

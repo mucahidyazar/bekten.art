@@ -103,7 +103,7 @@ function fixture() {
     },
   }
   const database = {
-    $transaction: vi.fn(async callback => callback(transaction)),
+    transaction: vi.fn(async callback => callback(transaction)),
   }
   const repository = createDatabaseEditorialContentRepository(
     database,
@@ -122,7 +122,7 @@ describe('database editorial content repository', () => {
 
     const created = await configured.repository.artworks.create(edit, context)
 
-    expect(configured.database.$transaction).toHaveBeenCalledOnce()
+    expect(configured.database.transaction).toHaveBeenCalledOnce()
     expect(configured.transaction.artwork.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         seoTitle: edit.seo.title,

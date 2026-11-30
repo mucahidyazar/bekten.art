@@ -1,6 +1,4 @@
-import {PrismaPg} from '@prisma/adapter-pg'
-import {PrismaClient} from '@prisma/client'
-
+import {connectDatabase} from './db/connect.mjs'
 import {
   assertLocalEditorialRefreshAllowed,
   createLocalEditorialRefreshPlan,
@@ -20,10 +18,7 @@ function connectionString(environment) {
 
 async function main() {
   assertLocalEditorialRefreshAllowed(process.env)
-  const database = new PrismaClient({
-    adapter: new PrismaPg({connectionString: connectionString(process.env)}),
-    log: ['error'],
-  })
+  const database = connectDatabase(connectionString(process.env))
 
   try {
     const instagramMedia = await database.instagramPost.findMany({
@@ -62,7 +57,7 @@ async function main() {
 
     process.stdout.write(`${JSON.stringify(result)}\n`)
   } finally {
-    await database.$disconnect()
+    await database.close()
   }
 }
 

@@ -32,7 +32,7 @@ type EntityDelegate = Readonly<{
 }>
 
 export type PublicEditorialDatabase = Readonly<{
-  $transaction: <Result>(
+  transaction: <Result>(
     callback: (transaction: PublicEditorialTransaction) => Promise<Result>,
   ) => Promise<Result>
 }>
@@ -508,9 +508,9 @@ async function readEntitiesByIds<TType extends EditorialEntityType>(
   )
 
   return Object.freeze(
-    (
-      await hydrateCandidates(transaction, entityType, locale, rows)
-    ).map(({publicValue}) => publicValue),
+    (await hydrateCandidates(transaction, entityType, locale, rows)).map(
+      ({publicValue}) => publicValue,
+    ),
   )
 }
 
@@ -611,7 +611,7 @@ export function createDatabasePublicEditorialReader(
   function read<Result>(
     callback: (transaction: PublicEditorialTransaction) => Promise<Result>,
   ) {
-    return database.$transaction(callback).catch(() => {
+    return database.transaction(callback).catch(() => {
       throw new Error('PUBLIC_EDITORIAL_READ_FAILED')
     })
   }

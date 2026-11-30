@@ -1,4 +1,4 @@
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 
 export type GalleryImage = {
   description: string
@@ -17,7 +17,7 @@ function splitIntoColumns(images: GalleryImage[], columnCount = 3) {
 }
 
 export async function getGalleryImageArrays() {
-  const posts = await prisma.instagramPost.findMany({
+  const posts = await projectQueries.instagramPost.findMany({
     include: {
       media_object: {
         select: {

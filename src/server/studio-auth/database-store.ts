@@ -14,7 +14,7 @@ type StudioAuthTransaction = Readonly<{
 }>
 
 export type StudioAuthDatabase = Readonly<{
-  $transaction: <Result>(
+  transaction: <Result>(
     callback: (transaction: StudioAuthTransaction) => Promise<Result>,
   ) => Promise<Result>
 }>
@@ -30,7 +30,7 @@ export function createDatabaseStudioMagicLinkStore(
 ) {
   return Object.freeze({
     async queue(input: StudioMagicLinkQueueInput) {
-      return database.$transaction(async transaction => {
+      return database.transaction(async transaction => {
         const parsedUser = studioUserSchema.safeParse(
           await transaction.user.findUnique({
             select: {id: true, role: true, studioStatus: true},

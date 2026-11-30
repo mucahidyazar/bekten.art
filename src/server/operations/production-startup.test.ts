@@ -10,6 +10,8 @@ import {
 const completeEnvironment = Object.freeze({
   AUTH_TRUST_PROXY: 'true',
   DATABASE_URL: 'postgresql://app:secret@database:5432/app',
+  MIGRATION_DATABASE_URL: 'postgresql://migration@database:5432/app',
+  RUN_MIGRATIONS_ON_START: 'true',
   MEDIA_S3_ACCESS_KEY_ID: 'garage-key',
   MEDIA_S3_BUCKET: 'bekten-art-private-media',
   MEDIA_S3_ENDPOINT: 'https://s3.mucahid.dev',
@@ -30,13 +32,8 @@ const completeEnvironment = Object.freeze({
 const productionDockerfile = readFileSync('Dockerfile.prod', 'utf8')
 
 const migrationStep = Object.freeze({
-  arguments: [
-    'migrate',
-    'deploy',
-    '--config',
-    './scripts/migration-runtime/prisma.config.ts',
-  ],
-  command: './scripts/migration-runtime/node_modules/.bin/prisma',
+  arguments: ['scripts/db/migrate.mjs'],
+  command: process.execPath,
   label: 'database migrations',
 })
 
@@ -130,9 +127,8 @@ describe('production startup contract', () => {
   })
 
   it('ships an isolated migration runtime instead of the full development dependency tree', () => {
-    expect(productionDockerfile).toContain('FROM base AS migration-runtime')
     expect(productionDockerfile).toContain(
-      'COPY --from=migration-runtime --chown=nextjs:nodejs /migration-runtime ./scripts/migration-runtime',
+      'COPY --from=builder --chown=nextjs:nodejs /app/scripts/db ./scripts/db',
     )
     expect(productionDockerfile).toContain(
       'COPY --from=builder --chown=nextjs:nodejs /app/scripts/preflight-v2-cutover.mjs ./scripts/preflight-v2-cutover.mjs',
@@ -147,7 +143,7 @@ describe('production startup contract', () => {
       /RUN --mount=type=cache,id=bekten-pnpm-store,target=\/pnpm\/store,sharing=locked/gu,
     )
 
-    expect(cachedInstallSteps).toHaveLength(3)
+    expect(cachedInstallSteps).toHaveLength(2)
     expect(productionDockerfile).toContain('ENV PNPM_STORE_DIR=/pnpm/store')
   })
 })

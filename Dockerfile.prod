@@ -14,18 +14,9 @@ WORKDIR /app
 FROM base AS dependencies
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY prisma ./prisma
-COPY prisma.config.ts ./prisma.config.ts
+COPY scripts/seed-runtime/package.json ./scripts/seed-runtime/package.json
 RUN --mount=type=cache,id=bekten-pnpm-store,target=/pnpm/store,sharing=locked \
   pnpm install --frozen-lockfile
-
-FROM base AS migration-runtime
-
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY scripts/migration-runtime/package.json ./scripts/migration-runtime/package.json
-RUN --mount=type=cache,id=bekten-pnpm-store,target=/pnpm/store,sharing=locked \
-  pnpm --filter @bekten/migration-runtime deploy --prod /migration-runtime
-COPY scripts/migration-runtime/prisma.config.ts /migration-runtime/prisma.config.ts
 
 FROM base AS seed-runtime
 
@@ -33,8 +24,6 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY scripts/seed-runtime/package.json ./scripts/seed-runtime/package.json
 RUN --mount=type=cache,id=bekten-pnpm-store,target=/pnpm/store,sharing=locked \
   pnpm --filter @bekten/seed-runtime deploy --prod /seed-runtime
-COPY prisma /seed-runtime/prisma
-RUN cd /seed-runtime && pnpm exec prisma generate --schema=prisma/schema.prisma
 
 # Browser and migration checks use a disposable PostgreSQL instance inside the build.
 FROM node:24-bookworm-slim AS verification
@@ -45,9 +34,7 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/* \
   && corepack enable \
   && corepack prepare pnpm@11.21.0 --activate
-COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml prisma.config.ts ./
-COPY --chown=node:node prisma ./prisma
-COPY --chown=node:node scripts/migration-runtime/package.json ./scripts/migration-runtime/
+COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY --chown=node:node scripts/seed-runtime/package.json ./scripts/seed-runtime/
 RUN chown node:node /app
 USER node
@@ -69,11 +56,10 @@ ARG NEXT_PUBLIC_GOOGLE_TAG_MANAGER_ID
 ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
 ENV NEXT_PUBLIC_GOOGLE_ANALYTICS_ID=$NEXT_PUBLIC_GOOGLE_ANALYTICS_ID
 ENV NEXT_PUBLIC_GOOGLE_TAG_MANAGER_ID=$NEXT_PUBLIC_GOOGLE_TAG_MANAGER_ID
-ENV DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build
 
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY . .
-RUN pnpm db:generate && pnpm build
+RUN pnpm build
 
 FROM base AS runner
 
@@ -86,12 +72,17 @@ ENV PORT=$PORT
 RUN addgroup --system --gid 1001 nodejs \
   && adduser --system --uid 1001 --ingroup nodejs nextjs
 
-COPY --from=migration-runtime --chown=nextjs:nodejs /migration-runtime ./scripts/migration-runtime
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=seed-runtime --chown=nextjs:nodejs /seed-runtime/node_modules ./node_modules
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
-COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
+COPY --from=builder --chown=nextjs:nodejs /app/drizzle ./drizzle
+COPY --from=builder --chown=nextjs:nodejs /app/src/db/package.json ./src/db/package.json
+COPY --from=builder --chown=nextjs:nodejs /app/src/db/client.ts ./src/db/client.ts
+COPY --from=builder --chown=nextjs:nodejs /app/src/db/repositories.ts ./src/db/repositories.ts
+COPY --from=builder --chown=nextjs:nodejs /app/src/db/table-queries.ts ./src/db/table-queries.ts
+COPY --from=builder --chown=nextjs:nodejs /app/src/db/schema ./src/db/schema
+COPY --from=builder --chown=nextjs:nodejs /app/scripts/db ./scripts/db
 COPY --from=builder --chown=nextjs:nodejs /app/scripts/start-production.mjs ./scripts/start-production.mjs
 COPY --from=builder --chown=nextjs:nodejs /app/scripts/preflight-v2-cutover.mjs ./scripts/preflight-v2-cutover.mjs
 COPY --from=builder --chown=nextjs:nodejs /app/scripts/seed-v2-demo.mjs ./scripts/seed-v2-demo.mjs

@@ -1,7 +1,15 @@
-import {PrismaAdapter} from '@next-auth/prisma-adapter'
+import {DrizzleAdapter} from '@auth/drizzle-adapter'
+import {and, eq, inArray} from 'drizzle-orm'
 import {getServerSession, type NextAuthOptions} from 'next-auth'
 
-import {prisma} from '@/lib/db'
+import {db} from '@/db'
+import {
+  accounts,
+  auditEvents,
+  sessions,
+  users,
+  verificationTokens,
+} from '@/db/schema'
 import {getRequiredAuthSecret} from '@/server/auth/request-context'
 import {safeAuthRedirect} from '@/server/auth/safe-redirect'
 import {createStudioAdapter} from '@/server/studio-auth/adapter'
@@ -11,6 +19,8 @@ import {
   isStudioAccountSigninAllowed,
   isStudioEditorRole,
 } from '@/server/studio-auth/roles'
+
+import type {PgTable} from 'drizzle-orm/pg-core'
 
 let cachedAuthOptions: NextAuthOptions | undefined
 
@@ -29,7 +39,17 @@ export function getAuthOptions(): NextAuthOptions {
     Boolean(canonicalUrl?.startsWith('https://'))
   const configuredStudioMagicLink = getConfiguredStudioMagicLink()
   const adapter = createStudioAdapter(
-    PrismaAdapter(prisma),
+    DrizzleAdapter(db(), {
+      accountsTable: accounts,
+      // The existing sessions table keys by id and has a unique token index.
+      // The adapter uses the token for equality lookups and updates.
+      sessionsTable: sessions as unknown as Extract<
+        NonNullable<Parameters<typeof DrizzleAdapter>[1]>['sessionsTable'],
+        PgTable
+      >,
+      usersTable: users,
+      verificationTokensTable: verificationTokens,
+    }),
     configuredStudioMagicLink,
   )
 
@@ -78,52 +98,55 @@ export function getAuthOptions(): NextAuthOptions {
         },
       },
     },
+    logger: {
+      error(code) {
+        console.error('Studio authentication failed', code)
+      },
+      warn(code) {
+        console.warn('Studio authentication warning', code)
+      },
+    },
     events: {
       async signIn({isNewUser, user}) {
         const signedInAt = new Date()
 
-        await prisma.$transaction(async transaction => {
-          await transaction.user.updateMany({
-            data: {
+        await db().transaction(async transaction => {
+          const eligibleUser = and(
+            eq(users.id, user.id),
+            inArray(users.role, ['EDITOR', 'OWNER', 'ADMIN']),
+          )
+
+          await transaction
+            .update(users)
+            .set({
               acceptedAt: signedInAt,
               studioStatus: 'ACTIVE',
               suspendedAt: null,
-            },
-            where: {
-              id: user.id,
-              role: {in: ['EDITOR', 'OWNER', 'ADMIN']},
-              studioStatus: 'INVITED',
-            },
-          })
-          await transaction.user.updateMany({
-            data: {last_sign_in_at: signedInAt},
-            where: {
-              id: user.id,
-              role: {in: ['EDITOR', 'OWNER', 'ADMIN']},
-              studioStatus: 'ACTIVE',
-            },
-          })
-          await transaction.auditEvent.create({
-            data: {
-              action: 'studio.sign-in.completed',
-              actorUserId: user.id,
-              entityType: 'StudioSession',
-              metadata: {isNewUser: Boolean(isNewUser)},
-            },
+            })
+            .where(and(eligibleUser, eq(users.studioStatus, 'INVITED')))
+          await transaction
+            .update(users)
+            .set({last_sign_in_at: signedInAt})
+            .where(and(eligibleUser, eq(users.studioStatus, 'ACTIVE')))
+          await transaction.insert(auditEvents).values({
+            action: 'studio.sign-in.completed',
+            actorUserId: user.id,
+            entityType: 'StudioSession',
+            metadata: {isNewUser: Boolean(isNewUser)},
           })
         })
       },
       async signOut({session}) {
         const userId = (session as {userId?: string} | undefined)?.userId
 
-        await prisma.auditEvent.create({
-          data: {
+        await db()
+          .insert(auditEvents)
+          .values({
             action: 'studio.sign-out.completed',
             actorUserId: userId ?? null,
             entityType: 'StudioSession',
             metadata: {},
-          },
-        })
+          })
       },
     },
     pages: {

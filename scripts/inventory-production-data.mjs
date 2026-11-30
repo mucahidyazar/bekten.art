@@ -1,9 +1,7 @@
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
-import pg from 'pg'
-
-const {Pool} = pg
+import postgres from 'postgres'
 
 const PRODUCTION_DATA_TABLES = Object.freeze([
   'users',
@@ -45,22 +43,20 @@ async function inventoryProductionData(environment = process.env) {
     throw new Error('DATABASE_URL is required')
   }
 
-  const pool = new Pool({
-    connectionString: environment.DATABASE_URL,
-    connectionTimeoutMillis: 5_000,
+  const sql = postgres(environment.DATABASE_URL, {
+    connect_timeout: 5,
     max: 1,
-    statement_timeout: 10_000,
+    connection: {statement_timeout: 10_000},
   })
 
   try {
-    const existing = await pool.query(
-      `SELECT table_name
-         FROM information_schema.tables
-        WHERE table_schema = 'public'
-          AND table_name = ANY($1::text[])`,
-      [PRODUCTION_DATA_TABLES],
-    )
-    const existingTables = new Set(existing.rows.map(row => row.table_name))
+    const existing = await sql`
+      SELECT table_name
+        FROM information_schema.tables
+       WHERE table_schema = 'public'
+         AND table_name = ANY(${sql.array(PRODUCTION_DATA_TABLES)}::text[])
+    `
+    const existingTables = new Set(existing.map(row => row.table_name))
     const counts = {}
 
     for (const table of PRODUCTION_DATA_TABLES) {
@@ -69,31 +65,30 @@ async function inventoryProductionData(environment = process.env) {
         continue
       }
 
-      const result = await pool.query(
-        `SELECT COUNT(*)::int AS count FROM "${table}"`,
-      )
+      const [result] =
+        await sql`SELECT COUNT(*)::int AS count FROM ${sql.identifier('public', table)}`
 
-      counts[table] = result.rows[0].count
+      counts[table] = result.count
     }
 
     const media = existingTables.has('media_objects')
-      ? await pool.query(
-          `SELECT provider,
-                  COUNT(*)::int AS objects,
-                  COALESCE(SUM(size_bytes), 0)::bigint::text AS bytes
-             FROM media_objects
-            GROUP BY provider
-            ORDER BY provider`,
-        )
-      : {rows: []}
+      ? await sql`
+          SELECT provider,
+                 COUNT(*)::int AS objects,
+                 COALESCE(SUM(size_bytes), 0)::bigint::text AS bytes
+            FROM media_objects
+           GROUP BY provider
+           ORDER BY provider
+        `
+      : []
 
     return Object.freeze({
       capturedAt: new Date().toISOString(),
       counts: Object.freeze({...counts}),
-      media: Object.freeze(media.rows.map(row => Object.freeze({...row}))),
+      media: Object.freeze(media.map(row => Object.freeze({...row}))),
     })
   } finally {
-    await pool.end()
+    await sql.end({timeout: 5})
   }
 }
 

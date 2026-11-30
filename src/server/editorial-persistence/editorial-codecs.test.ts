@@ -38,7 +38,7 @@ const media = [
   },
 ]
 
-describe('editorial Prisma snapshot codecs', () => {
+describe('editorial snapshot codecs', () => {
   it('provides a fail-closed codec for each persisted editorial entity', () => {
     expect(
       Object.fromEntries(

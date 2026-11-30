@@ -1,8 +1,8 @@
 import {pathToFileURL} from 'node:url'
 
-import {PrismaPg} from '@prisma/adapter-pg'
-import {PrismaClient} from '@prisma/client'
 import {z} from 'zod'
+
+import {connectDatabase} from './db/connect.mjs'
 
 const dashboardEditorEmailSchema = z.email().max(254)
 
@@ -19,12 +19,9 @@ export function assertDashboardEditorUpsertAllowed(environment) {
   const expectedConfirmation = `grant-editor:${email}`
 
   if (
-    environmentValue(environment, 'ALLOW_DASHBOARD_EDITOR_UPSERT') !==
-      'true' ||
-    environmentValue(
-      environment,
-      'DASHBOARD_EDITOR_UPSERT_CONFIRMATION',
-    ) !== expectedConfirmation
+    environmentValue(environment, 'ALLOW_DASHBOARD_EDITOR_UPSERT') !== 'true' ||
+    environmentValue(environment, 'DASHBOARD_EDITOR_UPSERT_CONFIRMATION') !==
+      expectedConfirmation
   ) {
     throw new Error('DASHBOARD_EDITOR_UPSERT_NOT_AUTHORIZED')
   }
@@ -39,9 +36,7 @@ export function createDashboardEditorDatabase(environment) {
     throw new Error('DASHBOARD_EDITOR_DATABASE_CONFIGURATION_INVALID')
   }
 
-  return new PrismaClient({
-    adapter: new PrismaPg({connectionString}),
-  })
+  return connectDatabase(connectionString)
 }
 
 export function dashboardEditorUpsertErrorMessage(error) {
@@ -67,7 +62,7 @@ export function normalizeDashboardEditorEmail(candidate) {
 
 export async function upsertDashboardEditor(database, candidate) {
   const email = normalizeDashboardEditorEmail(candidate)
-  const user = await database.$transaction(async transaction => {
+  const user = await database.transaction(async transaction => {
     await transaction.user.updateMany({
       data: {role: 'EDITOR'},
       where: {email, role: {notIn: ['OWNER', 'ADMIN']}},
@@ -93,7 +88,7 @@ async function main(environment) {
 
     process.stdout.write(`Dashboard editor ready: ${editor.email}\n`)
   } finally {
-    await database.$disconnect()
+    await database.close()
   }
 }
 

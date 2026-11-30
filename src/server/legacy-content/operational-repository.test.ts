@@ -43,7 +43,7 @@ function configuredDatabase() {
 
   return {
     auditEvent,
-    database: {$transaction: transaction},
+    database: {transaction: transaction},
     feedback,
     outboxJob,
     transaction,
@@ -116,9 +116,9 @@ describe('operational repository', () => {
     feedback.deleteMany.mockResolvedValue({count: 0})
     const repository = createOperationalRepository(database)
 
-    await expect(repository.removeFeedback(feedbackId, adminId)).rejects.toThrow(
-      'Feedback not found',
-    )
+    await expect(
+      repository.removeFeedback(feedbackId, adminId),
+    ).rejects.toThrow('Feedback not found')
   })
 
   it('removes another user and records the administrator audit event', async () => {

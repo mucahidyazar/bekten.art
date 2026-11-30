@@ -18,7 +18,7 @@ describe('database Studio inquiry service', () => {
   )
   const service = createDatabaseStudioInquiryService(
     {
-      $transaction: transaction,
+      transaction: transaction,
       inquiry: {findMany: vi.fn(), findUnique: vi.fn()},
     },
     {

@@ -3,7 +3,7 @@ import {NextResponse} from 'next/server'
 import {GetObjectCommand} from '@aws-sdk/client-s3'
 import {getSignedUrl} from '@aws-sdk/s3-request-presigner'
 
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 import {
   createConfiguredS3Client,
   parseObjectStorageConfiguration,
@@ -40,7 +40,7 @@ export async function GET(
   let media
 
   try {
-    media = await prisma.mediaObject.findUnique({where: {id}})
+    media = await projectQueries.mediaObject.findUnique({where: {id}})
   } catch {
     console.error('Media lookup failed')
 

@@ -12,7 +12,7 @@ const localeRegistry = vi.hoisted(() => ({
   list: vi.fn(),
 }))
 
-vi.mock('@/lib/db', () => ({prisma: database}))
+vi.mock('@/db/queries', () => ({projectQueries: database}))
 vi.mock('@/server/site-locales/public-site-locales', () => ({
   publicSiteLocaleRegistry: localeRegistry,
 }))

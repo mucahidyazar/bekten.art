@@ -13,8 +13,8 @@ vi.mock('@/server/media-library/configured-media-library', () => ({
 vi.mock('@/server/studio-auth/configured-access', () => ({
   requireStudioEditor: mocks.requireStudioEditor,
 }))
-vi.mock('@/lib/db', () => ({
-  prisma: {
+vi.mock('@/db/queries', () => ({
+  projectQueries: {
     mediaObject: {
       count: mocks.mediaObjectCount,
       findMany: mocks.mediaObjectFindMany,
@@ -24,10 +24,7 @@ vi.mock('@/lib/db', () => ({
 
 import {GET, POST} from './route'
 
-function request(
-  body: unknown,
-  origin: string | null = 'https://bekten.art',
-) {
+function request(body: unknown, origin: string | null = 'https://bekten.art') {
   const payload = JSON.stringify(body)
   const headers = new Headers({
     'content-length': String(new TextEncoder().encode(payload).byteLength),

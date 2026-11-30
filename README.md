@@ -1,14 +1,14 @@
 # Bekten Art
 
 Bekten Art is a multilingual portfolio and content platform built with Next.js,
-React, PostgreSQL/Prisma, Garage object storage, NextAuth and Resend. Public
+React, PostgreSQL with Drizzle ORM and postgres-js, Garage object storage, NextAuth and Resend. Public
 English URLs are prefixless; Turkish, Russian and Kyrgyz use `tr`, `ru` and `ky`
 prefixes.
 
 ## Architecture
 
 The application is deployed as one Next.js service. Server-only domain modules
-own validation and business rules, repositories encapsulate Prisma access, and
+own validation and business rules, repositories encapsulate database access, and
 route handlers/server actions enforce authentication and request-boundary
 security. PostgreSQL is the source of truth for users, content, media metadata,
 audit events, rate limits and the email outbox. Garage stores private media
@@ -58,17 +58,25 @@ pnpm e2e
 pnpm audit --prod --audit-level=high
 ```
 
-All pull requests and pushes to `main` run the same static, test, build, audit
-and container-build gates in GitHub Actions.
+Coolify builds `Dockerfile.prod` after a push to `main`. The image build runs lint, type checks, tests, dependency audit and Chromium tests before producing the runtime image.
 
 ## Database and production
 
-Prisma migrations live in `prisma/migrations`. On Coolify, set
-`RUN_MIGRATIONS_ON_START=false` and use the dedicated application role in
-`DATABASE_URL`. Before releasing a schema change, run the V2 preflight and
-`prisma migrate deploy` with the separate migration identity. The container
-continues to run both steps by default for deployments that use a migration-capable
-connection. Take and restore-test a PostgreSQL backup before each schema cutover.
+The Drizzle schema lives in `src/db/schema` and the database migrations live in
+`drizzle/`. Run `pnpm db:generate` after changing the schema and review the SQL
+before applying it. Set `MIGRATION_DATABASE_URL` for `pnpm db:migrate` and
+`pnpm db:migrate:deploy`. Set `DATABASE_URL` to the dedicated runtime role.
+
+For an existing installation, the initial migration verifies the PostgreSQL
+schema and all 17 previous migration checksums, then records the Drizzle
+baseline in place. A new database receives the complete schema and four default
+locales. Keep the historical ledger for rollback and audit. The SQL history is
+in `docs/migration-history/prisma`.
+
+On Coolify, keep `RUN_MIGRATIONS_ON_START=false`. Apply schema changes with the
+separate migration identity before deploying, using a verified backup. Local
+self-hosted containers can opt into startup migrations with
+`RUN_MIGRATIONS_ON_START=true` and their own `MIGRATION_DATABASE_URL`.
 
 - `GET /api/health` is the dependency-free liveness probe.
 - `GET /api/ready` verifies the production contract, PostgreSQL and Garage

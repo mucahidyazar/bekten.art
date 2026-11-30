@@ -8,11 +8,10 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3'
-import {PrismaPg} from '@prisma/adapter-pg'
-import {PrismaClient} from '@prisma/client'
 import {fileTypeFromBuffer} from 'file-type'
 import sharp from 'sharp'
 
+import {connectDatabase} from './db/connect.mjs'
 import {
   boundedBodyBytes,
   boundedText,
@@ -84,13 +83,10 @@ function sanitizeFileName(value) {
   return value.replace(/[^a-zA-Z0-9._-]/gu, '-').slice(0, 120)
 }
 
-async function createPrismaClient() {
+async function connectInstagramDatabase() {
   const connectionString = requireEnv('DATABASE_URL')
 
-  return new PrismaClient({
-    adapter: new PrismaPg({connectionString}),
-    log: ['error'],
-  })
+  return connectDatabase(connectionString)
 }
 
 function createStorage() {
@@ -354,7 +350,10 @@ async function downloadImage(url, fileBaseName) {
 
   const detected = await fileTypeFromBuffer(source)
 
-  if (!detected || !['image/jpeg', 'image/png', 'image/webp'].includes(detected.mime)) {
+  if (
+    !detected ||
+    !['image/jpeg', 'image/png', 'image/webp'].includes(detected.mime)
+  ) {
     throw new Error('Instagram response is not a supported image')
   }
 
@@ -406,8 +405,8 @@ async function uploadImageToGarage({download, filePath, storage}) {
   )
 }
 
-async function ensureMediaObject({post, prisma, storage}) {
-  const existingPost = await prisma.instagramPost.findUnique({
+async function ensureMediaObject({post, database, storage}) {
+  const existingPost = await database.instagramPost.findUnique({
     include: {
       media_object: true,
     },
@@ -426,17 +425,20 @@ async function ensureMediaObject({post, prisma, storage}) {
   const fileBaseName = sanitizeFileName(post.shortCode)
   const objectPrefix = sanitizeFileName(post.id)
   const filePath = `${DEFAULT_FOLDER}/${objectPrefix}-${fileBaseName}.webp`
-  const existingMedia = await prisma.mediaObject.findUnique({
+  const existingMedia = await database.mediaObject.findUnique({
     where: {objectKey: filePath},
   })
 
-  if (existingMedia?.provider === 'garage' && existingMedia.status === 'READY') {
+  if (
+    existingMedia?.provider === 'garage' &&
+    existingMedia.status === 'READY'
+  ) {
     return existingMedia
   }
 
   const download = await downloadImage(post.displayUrl, fileBaseName)
   const provisionalId = randomUUID()
-  const media = await prisma.mediaObject.upsert({
+  const media = await database.mediaObject.upsert({
     create: {
       checksumSha256: download.checksumHex,
       displayName: download.fileName,
@@ -472,14 +474,14 @@ async function ensureMediaObject({post, prisma, storage}) {
   try {
     await uploadImageToGarage({download, filePath, storage})
   } catch (error) {
-    await prisma.mediaObject
+    await database.mediaObject
       .update({data: {status: 'FAILED'}, where: {id}})
       .catch(() => undefined)
     throw error
   }
 
   try {
-    return await prisma.$transaction(async transaction => {
+    return await database.transaction(async transaction => {
       await transaction.mediaObject.update({
         data: {status: 'READY'},
         where: {id, status: 'UPLOADING'},
@@ -500,7 +502,7 @@ async function ensureMediaObject({post, prisma, storage}) {
     await storage.client
       .send(new DeleteObjectCommand({Bucket: storage.bucket, Key: filePath}))
       .catch(() => console.error(`Garage cleanup failed for ${post.shortCode}`))
-    await prisma.mediaObject
+    await database.mediaObject
       .update({data: {status: 'FAILED'}, where: {id}})
       .catch(() => undefined)
     throw error
@@ -518,7 +520,7 @@ async function main() {
   const username =
     process.env.APIFY_INSTAGRAM_USERNAME?.trim() || DEFAULT_USERNAME
   const normalizedUsername = normalizeInstagramUsername(username)
-  const prisma = await createPrismaClient()
+  const database = await connectInstagramDatabase()
   const storage = createStorage()
   const now = new Date()
 
@@ -534,7 +536,7 @@ async function main() {
     if (posts.length === 0) {
       throw new Error('Apify returned no valid Instagram posts')
     }
-    const existingPosts = await prisma.instagramPost.findMany({
+    const existingPosts = await database.instagramPost.findMany({
       orderBy: [
         {display_order: 'asc'},
         {posted_at: 'desc'},
@@ -554,17 +556,17 @@ async function main() {
 
     for (const [index, post] of posts.entries()) {
       try {
-        const existing = await prisma.instagramPost.findUnique({
+        const existing = await database.instagramPost.findUnique({
           where: {
             instagram_media_id: post.id,
           },
         })
         const mediaObject = await ensureMediaObject({
           post,
-          prisma,
+          database,
           storage,
         })
-        const record = await prisma.instagramPost.upsert({
+        const record = await database.instagramPost.upsert({
           create: {
             alt_text: post.alt || null,
             caption: post.caption || null,
@@ -632,7 +634,7 @@ async function main() {
     }
 
     for (const [offset, post] of untouchedPosts.entries()) {
-      await prisma.instagramPost.update({
+      await database.instagramPost.update({
         data: {
           display_order: posts.length + offset,
           synced_at: now,
@@ -661,11 +663,13 @@ async function main() {
     )
   } finally {
     storage.client.destroy()
-    await prisma.$disconnect()
+    await database.close()
   }
 }
 
-const invokedPath = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : ''
+const invokedPath = process.argv[1]
+  ? pathToFileURL(resolve(process.argv[1])).href
+  : ''
 
 if (import.meta.url === invokedPath) {
   main().catch(error => {

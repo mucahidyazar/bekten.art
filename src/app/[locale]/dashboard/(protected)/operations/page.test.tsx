@@ -1,10 +1,9 @@
 import {render, screen} from '@testing-library/react'
+import {PgDialect} from 'drizzle-orm/pg-core'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  auditEvent: {count: vi.fn()},
-  mediaObject: {count: vi.fn()},
-  outboxJob: {count: vi.fn()},
+  count: vi.fn(),
   redirect: vi.fn(() => {
     throw new Error('NEXT_REDIRECT')
   }),
@@ -12,13 +11,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('next/navigation', () => ({redirect: mocks.redirect}))
-vi.mock('@/lib/db', () => ({
-  prisma: {
-    auditEvent: mocks.auditEvent,
-    mediaObject: mocks.mediaObject,
-    outboxJob: mocks.outboxJob,
-  },
-}))
+vi.mock('@/db', () => ({db: () => ({$count: mocks.count})}))
 vi.mock('@/server/studio-auth/configured-access', () => ({
   requireStudioOwner: mocks.requireStudioOwner,
 }))
@@ -29,9 +22,11 @@ describe('Studio operations', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.requireStudioOwner.mockResolvedValue({id: 'owner-1', role: 'OWNER'})
-    mocks.outboxJob.count.mockResolvedValueOnce(3).mockResolvedValueOnce(1)
-    mocks.mediaObject.count.mockResolvedValue(2)
-    mocks.auditEvent.count.mockResolvedValue(8)
+    mocks.count
+      .mockResolvedValueOnce(3)
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(2)
+      .mockResolvedValueOnce(8)
   })
 
   it('shows owner-only operational counts from the database', async () => {
@@ -47,9 +42,9 @@ describe('Studio operations', () => {
     expect(screen.getByText('1')).toBeVisible()
     expect(screen.getByText('2')).toBeVisible()
     expect(screen.getByText('8')).toBeVisible()
-    expect(mocks.mediaObject.count).toHaveBeenCalledWith({
-      where: {status: {in: ['FAILED', 'QUARANTINED']}},
-    })
+    expect(
+      new PgDialect().sqlToQuery(mocks.count.mock.calls[2][1]).params,
+    ).toEqual(['FAILED', 'QUARANTINED'])
   })
 
   it('returns an editor to the Studio overview', async () => {

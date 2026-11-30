@@ -10,8 +10,8 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('next/navigation', () => ({useRouter: () => mocks}))
-vi.mock('@/lib/db', () => ({
-  prisma: {
+vi.mock('@/db/queries', () => ({
+  projectQueries: {
     mediaFolder: {findMany: mocks.mediaFolderFindMany},
     mediaObject: {
       count: mocks.mediaObjectCount,

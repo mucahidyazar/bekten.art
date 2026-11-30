@@ -1,4 +1,4 @@
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 
 import {createDatabaseSiteLocaleRepository} from './database-site-locale-repository'
 import {createSiteLocaleService} from './site-locale-service'
@@ -6,8 +6,8 @@ import {createSiteLocaleService} from './site-locale-service'
 import type {SiteLocaleDatabase} from './database-site-locale-repository'
 
 const siteLocaleDatabase: SiteLocaleDatabase = {
-  $transaction: callback =>
-    prisma.$transaction(transaction =>
+  transaction: callback =>
+    projectQueries.transaction(transaction =>
       callback({
         auditEvent: {
           create: input => transaction.auditEvent.create(input as never),
@@ -19,14 +19,13 @@ const siteLocaleDatabase: SiteLocaleDatabase = {
       }),
     ),
   siteLocale: {
-    findMany: input => prisma.siteLocale.findMany(input as never),
-    findUnique: input => prisma.siteLocale.findUnique(input as never),
+    findMany: input => projectQueries.siteLocale.findMany(input as never),
+    findUnique: input => projectQueries.siteLocale.findUnique(input as never),
   },
 }
 
-const configuredSiteLocaleRepository = createDatabaseSiteLocaleRepository(
-  siteLocaleDatabase,
-)
+const configuredSiteLocaleRepository =
+  createDatabaseSiteLocaleRepository(siteLocaleDatabase)
 const configuredSiteLocaleService = createSiteLocaleService(
   configuredSiteLocaleRepository,
 )

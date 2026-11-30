@@ -8,7 +8,7 @@ import {
   StudioPageHeader,
 } from '@/components/studio/studio-dashboard-components'
 import {buttonVariants} from '@/components/ui/button'
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 import {requireStudioEditor} from '@/server/studio-auth/configured-access'
 import {cn} from '@/utils'
 
@@ -24,10 +24,10 @@ export default async function StudioOverviewPage() {
 
   const [draftArtworks, publishedArtworks, collections, newInquiries] =
     await Promise.all([
-      prisma.artwork.count({where: {status: 'DRAFT'}}),
-      prisma.artwork.count({where: {status: 'PUBLISHED'}}),
-      prisma.collection.count(),
-      prisma.inquiry.count({where: {status: 'NEW'}}),
+      projectQueries.artwork.count({where: {status: 'DRAFT'}}),
+      projectQueries.artwork.count({where: {status: 'PUBLISHED'}}),
+      projectQueries.collection.count(),
+      projectQueries.inquiry.count({where: {status: 'NEW'}}),
     ])
   const counts = {
     collections,

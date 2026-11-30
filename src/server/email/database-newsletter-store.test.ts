@@ -7,7 +7,7 @@ const subscriberId = 'b8f73ce3-8272-4691-bce8-dde03e6a9489'
 
 function configuredDatabase(returning: unknown[] = [{id: subscriberId}]) {
   const transactionClient = {
-    $queryRaw: vi.fn().mockResolvedValue(returning),
+    queryRows: vi.fn().mockResolvedValue(returning),
     newsletterSubscriber: {
       findUnique: vi.fn().mockResolvedValue({id: subscriberId}),
       updateMany: vi.fn().mockResolvedValue({count: 1}),
@@ -15,7 +15,7 @@ function configuredDatabase(returning: unknown[] = [{id: subscriberId}]) {
     outboxJob: {create: vi.fn().mockResolvedValue({id: 'job-id'})},
   }
   const database = {
-    $transaction: vi.fn(callback => callback(transactionClient)),
+    transaction: vi.fn(callback => callback(transactionClient)),
   }
 
   return {database, transactionClient}
@@ -38,7 +38,7 @@ describe('database newsletter store', () => {
       }),
     ).resolves.toEqual({subscriberId, shouldSend: true})
 
-    expect(database.$transaction).toHaveBeenCalledOnce()
+    expect(database.transaction).toHaveBeenCalledOnce()
     expect(transactionClient.outboxJob.create).toHaveBeenCalledWith({
       data: {
         idempotencyKey: `newsletter.confirmation:${'a'.repeat(64)}`,
@@ -120,7 +120,9 @@ describe('database newsletter store', () => {
     await expect(
       store.unsubscribe({tokenHash: 'b'.repeat(64), unsubscribedAt: now}),
     ).resolves.toBe(true)
-    expect(transactionClient.newsletterSubscriber.updateMany).toHaveBeenCalledWith({
+    expect(
+      transactionClient.newsletterSubscriber.updateMany,
+    ).toHaveBeenCalledWith({
       data: {
         confirmationTokenHash: null,
         status: 'UNSUBSCRIBED',
@@ -138,7 +140,9 @@ describe('database newsletter store', () => {
     const {database, transactionClient} = configuredDatabase([])
     const store = createDatabaseNewsletterStore(database)
 
-    transactionClient.newsletterSubscriber.findUnique.mockResolvedValueOnce(null)
+    transactionClient.newsletterSubscriber.findUnique.mockResolvedValueOnce(
+      null,
+    )
 
     await expect(
       store.requestSubscription({

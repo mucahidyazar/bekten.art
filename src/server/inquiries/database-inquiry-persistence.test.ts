@@ -80,7 +80,7 @@ function fixture() {
     outboxJob: {create: vi.fn().mockResolvedValue({id: 'job-1'})},
   }
   const database = {
-    $transaction: vi.fn(async callback => callback(transaction)),
+    transaction: vi.fn(async callback => callback(transaction)),
   }
   const persistence = createDatabaseInquiryPersistence(database, {
     now: () => now,
@@ -120,7 +120,7 @@ describe('database inquiry persistence', () => {
   it('turns a unique create race into the same idempotent duplicate result', async () => {
     const configured = fixture()
 
-    configured.transaction.inquiry.create.mockRejectedValueOnce({code: 'P2002'})
+    configured.transaction.inquiry.create.mockRejectedValueOnce({code: '23505'})
 
     await configured.persistence.unitOfWork.execute(async transaction => {
       await expect(
@@ -135,18 +135,24 @@ describe('database inquiry persistence', () => {
   it('reads related artwork identity from the latest published revision, not a draft row', async () => {
     const configured = fixture()
 
-    const result = await configured.persistence.unitOfWork.execute(transaction =>
-      configured.persistence.repository.findRelatedArtworkSnapshot(transaction, {
-        id: artworkId,
-        locale: 'en',
-      }),
+    const result = await configured.persistence.unitOfWork.execute(
+      transaction =>
+        configured.persistence.repository.findRelatedArtworkSnapshot(
+          transaction,
+          {
+            id: artworkId,
+            locale: 'en',
+          },
+        ),
     )
 
     expect(configured.transaction.artwork.findFirst).toHaveBeenCalledWith({
       select: {id: true},
       where: {id: artworkId, publishedAt: {lte: now}, status: 'PUBLISHED'},
     })
-    expect(configured.transaction.contentRevision.findFirst).toHaveBeenCalledWith({
+    expect(
+      configured.transaction.contentRevision.findFirst,
+    ).toHaveBeenCalledWith({
       orderBy: {version: 'desc'},
       where: {entityId: artworkId, entityType: 'ARTWORK'},
     })
@@ -222,7 +228,9 @@ describe('database inquiry persistence', () => {
       data: {labels: ['priority', 'private-viewing']},
       where: {id: inquiryId},
     })
-    expect(configured.transaction.inquiryInternalNote.create).toHaveBeenCalledWith({
+    expect(
+      configured.transaction.inquiryInternalNote.create,
+    ).toHaveBeenCalledWith({
       data: expect.objectContaining({authorUserId: authorId, inquiryId}),
     })
   })

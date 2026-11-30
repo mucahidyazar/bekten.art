@@ -44,7 +44,7 @@ type ContentTransaction = Readonly<{
 }>
 
 export type EditorialContentDatabase = Readonly<{
-  $transaction: <Result>(
+  transaction: <Result>(
     callback: (transaction: ContentTransaction) => Promise<Result>,
   ) => Promise<Result>
 }>
@@ -250,7 +250,7 @@ export function createDatabaseEditorialContentRepository(
           .parse(expectedVersionInput)
         const context = contextSchema.parse(contextInput)
 
-        return database.$transaction(async transaction => {
+        return database.transaction(async transaction => {
           const delegate = entityDelegate(transaction, codec.delegate)
           const result = await delegate.updateMany({
             data: {
@@ -285,7 +285,7 @@ export function createDatabaseEditorialContentRepository(
         const edit = codec.edit(value)
         const context = contextSchema.parse(contextInput)
 
-        return database.$transaction(async transaction => {
+        return database.transaction(async transaction => {
           const created = await entityDelegate(
             transaction,
             codec.delegate,
@@ -310,7 +310,7 @@ export function createDatabaseEditorialContentRepository(
       findById(idInput: string) {
         const id = uuidSchema.parse(idInput)
 
-        return database.$transaction(async transaction => {
+        return database.transaction(async transaction => {
           const found = await entityDelegate(
             transaction,
             codec.delegate,
@@ -323,7 +323,7 @@ export function createDatabaseEditorialContentRepository(
         const query = editorialIdentifierQuerySchema.parse(queryInput)
         const selectedAt = query.before ?? now()
 
-        return database.$transaction(async transaction => {
+        return database.transaction(async transaction => {
           const row = await entityDelegate(
             transaction,
             codec.delegate,
@@ -362,7 +362,7 @@ export function createDatabaseEditorialContentRepository(
       list(queryInput: unknown) {
         const query = editorialListQuerySchema.parse(queryInput)
 
-        return database.$transaction(async transaction => {
+        return database.transaction(async transaction => {
           const where = {
             locale: query.locale,
             ...(query.status ? {status: query.status} : {}),
@@ -408,7 +408,7 @@ export function createDatabaseEditorialContentRepository(
         const items = reorderSchema.parse(input)
         const context = contextSchema.parse(contextInput)
 
-        return database.$transaction(async transaction => {
+        return database.transaction(async transaction => {
           const delegate = entityDelegate(transaction, codec.delegate)
 
           for (const item of items) {
@@ -451,7 +451,7 @@ export function createDatabaseEditorialContentRepository(
         const edit = codec.edit(input.value)
         const context = contextSchema.parse(contextInput)
 
-        return database.$transaction(async transaction => {
+        return database.transaction(async transaction => {
           const delegate = entityDelegate(transaction, codec.delegate)
           const result = await delegate.updateMany({
             data: {...codec.data(edit), version: input.expectedVersion + 1},

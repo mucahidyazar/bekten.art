@@ -12,7 +12,7 @@ describe('database translation repository', () => {
       },
     }
     const database = {
-      $transaction: vi.fn(callback => callback(transaction)),
+      transaction: vi.fn(callback => callback(transaction)),
       uiTranslationOverride: {findMany: vi.fn()},
     }
     const repository = createDatabaseTranslationRepository(database)
@@ -66,7 +66,7 @@ describe('database translation repository', () => {
         {key: 'navigation.works', locale: 'tr', value: 'Eserler'},
       ])
     const repository = createDatabaseTranslationRepository({
-      $transaction: vi.fn(),
+      transaction: vi.fn(),
       uiTranslationOverride: {findMany},
     })
 
@@ -89,7 +89,7 @@ describe('database translation repository', () => {
       },
     }
     const repository = createDatabaseTranslationRepository({
-      $transaction: vi.fn(callback => callback(transaction)),
+      transaction: vi.fn(callback => callback(transaction)),
       uiTranslationOverride: {findMany: vi.fn()},
     })
 
@@ -103,11 +103,13 @@ describe('database translation repository', () => {
   })
 
   it('accepts a normalized locale created through the locale registry', async () => {
-    const findMany = vi.fn().mockResolvedValue([
-      {key: 'navigation.works', locale: 'pt-BR', value: 'Trabalhos'},
-    ])
+    const findMany = vi
+      .fn()
+      .mockResolvedValue([
+        {key: 'navigation.works', locale: 'pt-BR', value: 'Trabalhos'},
+      ])
     const repository = createDatabaseTranslationRepository({
-      $transaction: vi.fn(),
+      transaction: vi.fn(),
       uiTranslationOverride: {findMany},
     })
 

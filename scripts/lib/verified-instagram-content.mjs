@@ -599,7 +599,7 @@ async function executeVerifiedInstagramSeed({database, environment}) {
       throw new Error('VERIFIED_INSTAGRAM_SOURCE_NOT_READY')
     }
 
-    await database.$transaction(transaction =>
+    await database.transaction(transaction =>
       createCollection(transaction, plan.collection),
     )
 
@@ -607,7 +607,7 @@ async function executeVerifiedInstagramSeed({database, environment}) {
     let existing = 0
 
     for (const artwork of plan.artworks) {
-      const wasCreated = await database.$transaction(transaction =>
+      const wasCreated = await database.transaction(transaction =>
         createArtwork(transaction, artwork),
       )
 

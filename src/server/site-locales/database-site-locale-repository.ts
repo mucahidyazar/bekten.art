@@ -2,10 +2,7 @@ import {z} from 'zod'
 
 import {siteLocaleCodeSchema} from './site-locale-service'
 
-import type {
-  SiteLocale,
-  SiteLocaleRepository,
-} from './site-locale-service'
+import type {SiteLocale, SiteLocaleRepository} from './site-locale-service'
 
 type SiteLocaleTransaction = Readonly<{
   auditEvent: Readonly<{create: (input: unknown) => Promise<unknown>}>
@@ -16,7 +13,7 @@ type SiteLocaleTransaction = Readonly<{
 }>
 
 type SiteLocaleDatabase = Readonly<{
-  $transaction: <Result>(
+  transaction: <Result>(
     callback: (transaction: SiteLocaleTransaction) => Promise<Result>,
   ) => Promise<Result>
   siteLocale: Readonly<{
@@ -52,9 +49,7 @@ function parseRow(value: unknown) {
 function createDatabaseSiteLocaleRepository(
   database: SiteLocaleDatabase,
 ): SiteLocaleRepository {
-  async function create(
-    input: SiteLocale & Readonly<{actorUserId: string}>,
-  ) {
+  async function create(input: SiteLocale & Readonly<{actorUserId: string}>) {
     const parsed = siteLocaleRowSchema.parse({
       code: input.code,
       direction: input.direction,
@@ -64,7 +59,7 @@ function createDatabaseSiteLocaleRepository(
       status: input.status,
     })
 
-    return database.$transaction(async transaction => {
+    return database.transaction(async transaction => {
       const created = parseRow(
         await transaction.siteLocale.create({
           data: {
@@ -119,7 +114,7 @@ function createDatabaseSiteLocaleRepository(
   async function setStatus(
     input: Parameters<SiteLocaleRepository['setStatus']>[0],
   ) {
-    return database.$transaction(async transaction => {
+    return database.transaction(async transaction => {
       const updated = parseRow(
         await transaction.siteLocale.update({
           data: {status: input.status, updatedById: input.actorUserId},

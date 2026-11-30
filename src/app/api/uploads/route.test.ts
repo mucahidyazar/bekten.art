@@ -16,9 +16,9 @@ const mocks = vi.hoisted(() => ({
   transaction: vi.fn(),
 }))
 
-vi.mock('@/lib/db', () => ({
-  prisma: {
-    $transaction: mocks.transaction,
+vi.mock('@/db/queries', () => ({
+  projectQueries: {
+    transaction: mocks.transaction,
     auditEvent: {create: mocks.auditCreate},
     mediaFolder: {findUnique: mocks.folderFindUnique},
     mediaObject: {

@@ -1,9 +1,7 @@
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
-import {PrismaPg} from '@prisma/adapter-pg'
-import {PrismaClient} from '@prisma/client'
-
+import {connectDatabase} from './db/connect.mjs'
 import {executeVerifiedPublicSourceSeed} from './lib/verified-public-sources.mjs'
 
 function createDatabase(environment) {
@@ -13,20 +11,23 @@ function createDatabase(environment) {
     throw new Error('VERIFIED_PUBLIC_SOURCE_DATABASE_CONFIGURATION_INVALID')
   }
 
-  return new PrismaClient({adapter: new PrismaPg({connectionString})})
+  return connectDatabase(connectionString)
 }
 
 async function main(environment = process.env) {
   const database = createDatabase(environment)
 
   try {
-    const result = await executeVerifiedPublicSourceSeed({database, environment})
+    const result = await executeVerifiedPublicSourceSeed({
+      database,
+      environment,
+    })
 
     console.log(
       `Verified public sources complete: ${result.created} created, ${result.preserved} preserved, ${result.sources} sources.`,
     )
   } finally {
-    await database.$disconnect()
+    await database.close()
   }
 }
 

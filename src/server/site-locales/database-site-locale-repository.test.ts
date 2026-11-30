@@ -21,7 +21,7 @@ function configuredDatabase() {
     },
   }
   const database = {
-    $transaction: vi.fn(callback => callback(transaction)),
+    transaction: vi.fn(callback => callback(transaction)),
     siteLocale: {
       findMany: vi.fn(async () => [locale]),
       findUnique: vi.fn(async () => locale),

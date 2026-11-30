@@ -15,7 +15,4 @@ export {
   type PublicEditorialDatabase,
   createDatabasePublicEditorialReader,
 } from './database-public-editorial-reader'
-export {
-  createPrismaPublicEditorialDatabase,
-  publicEditorialReader,
-} from './configured-public-editorial'
+export {publicEditorialReader} from './configured-public-editorial'

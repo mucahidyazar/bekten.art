@@ -126,7 +126,7 @@ export function createLocalEditorialRefreshPlan({content, instagramMedia}) {
 }
 
 export async function executeLocalEditorialRefresh({database, plan}) {
-  return database.$transaction(async transaction => {
+  return database.transaction(async transaction => {
     let preserved = 0
     let refreshed = 0
 

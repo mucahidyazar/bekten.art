@@ -1,4 +1,4 @@
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 
 import {createMediaLibraryService} from './media-library-service'
 
@@ -6,15 +6,13 @@ import type {
   MediaLibraryRepository,
   MediaLibraryTransaction,
 } from './media-library-service'
-import type {Prisma, PrismaClient} from '@prisma/client'
+import type {createRepositoryQueries} from '@/db/repositories'
 
-type MediaLibraryPrisma = PrismaClient | Prisma.TransactionClient
+type MediaLibraryQueries = ReturnType<typeof createRepositoryQueries>
 
-function operations(database: MediaLibraryPrisma): MediaLibraryTransaction {
+function operations(database: MediaLibraryQueries): MediaLibraryTransaction {
   return Object.freeze({
-    audit: async (
-      input: Parameters<MediaLibraryTransaction['audit']>[0],
-    ) => {
+    audit: async (input: Parameters<MediaLibraryTransaction['audit']>[0]) => {
       await database.auditEvent.create({data: input})
     },
     folder: Object.freeze({
@@ -99,13 +97,13 @@ function operations(database: MediaLibraryPrisma): MediaLibraryTransaction {
   })
 }
 
-const configuredMediaLibraryRepository: MediaLibraryRepository = Object.freeze(
-  {
-    ...operations(prisma),
-    transaction: operation =>
-      prisma.$transaction(transaction => operation(operations(transaction))),
-  },
-)
+const configuredMediaLibraryRepository: MediaLibraryRepository = Object.freeze({
+  ...operations(projectQueries),
+  transaction: operation =>
+    projectQueries.transaction(transaction =>
+      operation(operations(transaction)),
+    ),
+})
 
 const configuredMediaLibraryService = createMediaLibraryService(
   configuredMediaLibraryRepository,

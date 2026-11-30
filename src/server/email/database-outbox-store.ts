@@ -1,7 +1,9 @@
+import {outboxJobs} from '@/db/schema'
+
 import type {OutboxStore} from './outbox-dispatcher'
 
 export type OutboxDatabase = Readonly<{
-  $queryRaw: <Result>(
+  queryRows: <Result>(
     strings: TemplateStringsArray,
     ...values: readonly unknown[]
   ) => Promise<Result>
@@ -24,7 +26,7 @@ export function createDatabaseOutboxStore(
 ): OutboxStore {
   return Object.freeze({
     async claim(input) {
-      const claimed = await database.$queryRaw<unknown[]>`
+      const [claimed] = await database.queryRows<Record<string, unknown>[]>`
         WITH candidate AS (
           SELECT id
           FROM outbox_jobs
@@ -70,7 +72,21 @@ export function createDatabaseOutboxStore(
           job.updated_at AS "updatedAt"
       `
 
-      return claimed[0] ?? null
+      if (!claimed) return null
+      for (const key of [
+        'availableAt',
+        'completedAt',
+        'createdAt',
+        'lockedAt',
+        'updatedAt',
+      ] as const) {
+        const value = claimed[key]
+
+        if (typeof value === 'string')
+          claimed[key] = outboxJobs[key].mapFromDriverValue(value)
+      }
+
+      return claimed
     },
     async complete(id, workerId, completedAt) {
       const updated = await database.outboxJob.updateMany({

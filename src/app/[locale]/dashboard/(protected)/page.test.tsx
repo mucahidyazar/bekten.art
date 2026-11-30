@@ -1,14 +1,14 @@
 import {render, screen} from '@testing-library/react'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
-const prisma = vi.hoisted(() => ({
+const projectQueries = vi.hoisted(() => ({
   artwork: {count: vi.fn()},
   collection: {count: vi.fn()},
   inquiry: {count: vi.fn()},
 }))
 const requireStudioEditor = vi.hoisted(() => vi.fn())
 
-vi.mock('@/lib/db', () => ({prisma}))
+vi.mock('@/db/queries', () => ({projectQueries}))
 vi.mock('@/server/studio-auth/configured-access', () => ({
   requireStudioEditor,
 }))
@@ -22,9 +22,11 @@ describe('Studio overview', () => {
 
   it('shows real database counts without exposing technical operations', async () => {
     requireStudioEditor.mockResolvedValue({id: 'editor-1', role: 'EDITOR'})
-    prisma.artwork.count.mockResolvedValueOnce(4).mockResolvedValueOnce(12)
-    prisma.collection.count.mockResolvedValueOnce(3)
-    prisma.inquiry.count.mockResolvedValueOnce(2)
+    projectQueries.artwork.count
+      .mockResolvedValueOnce(4)
+      .mockResolvedValueOnce(12)
+    projectQueries.collection.count.mockResolvedValueOnce(3)
+    projectQueries.inquiry.count.mockResolvedValueOnce(2)
 
     render(await StudioOverviewPage())
 
@@ -50,9 +52,9 @@ describe('Studio overview', () => {
 
   it('provides a useful empty state when no Studio work is waiting', async () => {
     requireStudioEditor.mockResolvedValue({id: 'editor-1', role: 'EDITOR'})
-    prisma.artwork.count.mockResolvedValue(0)
-    prisma.collection.count.mockResolvedValue(0)
-    prisma.inquiry.count.mockResolvedValue(0)
+    projectQueries.artwork.count.mockResolvedValue(0)
+    projectQueries.collection.count.mockResolvedValue(0)
+    projectQueries.inquiry.count.mockResolvedValue(0)
 
     render(await StudioOverviewPage())
 
@@ -66,8 +68,8 @@ describe('Studio overview', () => {
     requireStudioEditor.mockRejectedValueOnce(new Error('FORBIDDEN'))
 
     await expect(StudioOverviewPage()).rejects.toThrow('FORBIDDEN')
-    expect(prisma.artwork.count).not.toHaveBeenCalled()
-    expect(prisma.collection.count).not.toHaveBeenCalled()
-    expect(prisma.inquiry.count).not.toHaveBeenCalled()
+    expect(projectQueries.artwork.count).not.toHaveBeenCalled()
+    expect(projectQueries.collection.count).not.toHaveBeenCalled()
+    expect(projectQueries.inquiry.count).not.toHaveBeenCalled()
   })
 })

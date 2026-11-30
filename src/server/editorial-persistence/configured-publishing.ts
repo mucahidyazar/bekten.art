@@ -1,4 +1,4 @@
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 import {createEditorialPublishingService} from '@/server/editorial-publishing'
 
 import {createDatabaseEditorialPublishingRepository} from './database-publishing-repository'
@@ -11,7 +11,7 @@ import type {EditorialPublishingDatabase} from './database-publishing-repository
 
 export const editorialPublishingRepository =
   createDatabaseEditorialPublishingRepository(
-    prisma as unknown as EditorialPublishingDatabase,
+    projectQueries as unknown as EditorialPublishingDatabase,
     editorialPublishingCodecs,
   )
 

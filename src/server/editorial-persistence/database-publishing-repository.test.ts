@@ -46,7 +46,7 @@ function database() {
     outboxJob: {create: vi.fn().mockResolvedValue({id: 'job-1'})},
   }
   const root = {
-    $transaction: vi.fn(async callback => callback(transaction)),
+    transaction: vi.fn(async callback => callback(transaction)),
   }
 
   return {root, transaction}
@@ -155,7 +155,7 @@ describe('database editorial publishing repository', () => {
       })
     })
 
-    expect(fixture.root.$transaction).toHaveBeenCalledOnce()
+    expect(fixture.root.transaction).toHaveBeenCalledOnce()
     expect(fixture.transaction.contentRevision.create).toHaveBeenCalledWith({
       data: expect.objectContaining({snapshot: {title: 'Published title'}}),
     })

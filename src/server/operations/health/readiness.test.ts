@@ -1,13 +1,14 @@
+import {PgDialect} from 'drizzle-orm/pg-core'
 import {describe, expect, it, vi} from 'vitest'
 
 const {databaseQueryMock, headBucketMock} = vi.hoisted(() => ({
-  databaseQueryMock: vi.fn(async () => [{'?column?': 1}]),
+  databaseQueryMock: vi.fn(async (_query: import('drizzle-orm').SQL) => [
+    {'?column?': 1},
+  ]),
   headBucketMock: vi.fn(async () => ({})),
 }))
 
-vi.mock('../../../lib/db', () => ({
-  prisma: {$queryRawUnsafe: databaseQueryMock},
-}))
+vi.mock('@/db', () => ({db: () => ({execute: databaseQueryMock})}))
 
 vi.mock('../../storage/object-storage', () => ({
   createConfiguredS3Client: () => ({send: headBucketMock}),
@@ -74,7 +75,9 @@ describe('checkReadiness', () => {
     })
 
     expect(result.status).toBe('ready')
-    expect(databaseQueryMock).toHaveBeenCalledWith('SELECT 1')
+    const query = databaseQueryMock.mock.calls[0]?.[0]
+
+    expect(query && new PgDialect().sqlToQuery(query).sql).toBe('select 1')
     expect(headBucketMock).toHaveBeenCalledWith(
       expect.objectContaining({
         input: {Bucket: 'bekten-art-private-media'},

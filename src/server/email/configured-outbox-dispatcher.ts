@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto'
 
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 import {getRequiredAuthSecret} from '@/server/auth/request-context'
 import {openStudioMagicLink} from '@/server/studio-auth/configured-magic-link'
 
@@ -14,9 +14,7 @@ import {createOutboxDispatcher} from './outbox-dispatcher'
 
 const workerId = `web-${process.pid}-${randomUUID()}`
 
-let configuredDispatcher:
-  | ReturnType<typeof createOutboxDispatcher>
-  | undefined
+let configuredDispatcher: ReturnType<typeof createOutboxDispatcher> | undefined
 
 function getAppUrl() {
   const configured =
@@ -33,7 +31,7 @@ export function getConfiguredOutboxDispatcher() {
   const engagementTokens = createEngagementTokens(getRequiredAuthSecret())
 
   configuredDispatcher ??= createOutboxDispatcher(
-    createDatabaseOutboxStore(prisma as unknown as OutboxDatabase),
+    createDatabaseOutboxStore(projectQueries as unknown as OutboxDatabase),
     getConfiguredMailer(),
     {
       decrypt: engagementTokens.decrypt,

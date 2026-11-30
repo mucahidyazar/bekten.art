@@ -1,4 +1,7 @@
-import {prisma} from '@/lib/db'
+import {eq, gte, inArray} from 'drizzle-orm'
+
+import {db} from '@/db'
+import {auditEvents, mediaObjects, outboxJobs} from '@/db/schema'
 
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000
 
@@ -6,12 +9,13 @@ export async function getStudioOperationalCounts(now = new Date()) {
   const auditWindowStart = new Date(now.getTime() - DAY_IN_MILLISECONDS)
   const [pendingDeliveries, failedDeliveries, problemMedia, recentAuditEvents] =
     await Promise.all([
-      prisma.outboxJob.count({where: {status: 'PENDING'}}),
-      prisma.outboxJob.count({where: {status: 'FAILED'}}),
-      prisma.mediaObject.count({
-        where: {status: {in: ['FAILED', 'QUARANTINED']}},
-      }),
-      prisma.auditEvent.count({where: {createdAt: {gte: auditWindowStart}}}),
+      db().$count(outboxJobs, eq(outboxJobs.status, 'PENDING')),
+      db().$count(outboxJobs, eq(outboxJobs.status, 'FAILED')),
+      db().$count(
+        mediaObjects,
+        inArray(mediaObjects.status, ['FAILED', 'QUARANTINED']),
+      ),
+      db().$count(auditEvents, gte(auditEvents.createdAt, auditWindowStart)),
     ])
 
   return Object.freeze({

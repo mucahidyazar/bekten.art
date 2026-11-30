@@ -18,7 +18,7 @@ type InquiryTransaction = Readonly<{
 }>
 
 export type StudioInquiryDatabase = Readonly<{
-  $transaction: <Result>(
+  transaction: <Result>(
     callback: (transaction: InquiryTransaction) => Promise<Result>,
   ) => Promise<Result>
   inquiry: InquiryReadDelegate
@@ -106,7 +106,7 @@ export function createDatabaseStudioInquiryService(
       const input = updateSchema.parse(inputValue)
       const updatedAt = now()
 
-      return database.$transaction(async transaction => {
+      return database.transaction(async transaction => {
         await transaction.inquiry.update({
           data: {
             labels: [...input.labels],

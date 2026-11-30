@@ -70,9 +70,12 @@ export async function checkReadiness(
 }
 
 async function checkDatabase(): Promise<void> {
-  const {prisma} = await import('../../../lib/db')
+  const [{db}, {sql}] = await Promise.all([
+    import('@/db'),
+    import('drizzle-orm'),
+  ])
 
-  await prisma.$queryRawUnsafe('SELECT 1')
+  await db().execute(sql`select 1`)
 }
 
 async function checkObjectStorage(
@@ -86,10 +89,9 @@ async function checkObjectStorage(
   const configuration = storage.parseObjectStorageConfiguration(environment)
   const client = storage.createConfiguredS3Client(configuration)
 
-  await client.send(
-    new HeadBucketCommand({Bucket: configuration.bucket}),
-    {abortSignal: signal},
-  )
+  await client.send(new HeadBucketCommand({Bucket: configuration.bucket}), {
+    abortSignal: signal,
+  })
 }
 
 function validateEmailConfiguration(environment: Environment) {

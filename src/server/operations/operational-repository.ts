@@ -21,7 +21,7 @@ type OperationalTransaction = Readonly<{
 }>
 
 export type OperationalDatabase = Readonly<{
-  $transaction: <Result>(
+  transaction: <Result>(
     callback: (transaction: OperationalTransaction) => Promise<Result>,
   ) => Promise<Result>
 }>
@@ -56,7 +56,7 @@ export function createOperationalRepository(
 
       purgeAfter.setUTCFullYear(purgeAfter.getUTCFullYear() + 1)
 
-      return database.$transaction(async transaction => {
+      return database.transaction(async transaction => {
         const row = await transaction.feedback.create({
           data: {...parsed, purgeAfter},
         })
@@ -77,7 +77,7 @@ export function createOperationalRepository(
       const id = uuidSchema.parse(idInput)
       const actorUserId = uuidSchema.parse(actorUserIdInput)
 
-      return database.$transaction(async transaction => {
+      return database.transaction(async transaction => {
         const deleted = await transaction.feedback.deleteMany({where: {id}})
 
         if (deleted.count !== 1) throw new Error('Feedback not found')
@@ -95,7 +95,7 @@ export function createOperationalRepository(
         throw new Error('You cannot remove your own administrator account')
       }
 
-      return database.$transaction(async transaction => {
+      return database.transaction(async transaction => {
         const deleted = await transaction.user.deleteMany({where: {id}})
 
         if (deleted.count !== 1) throw new Error('User not found')
@@ -115,7 +115,7 @@ export function createOperationalRepository(
       const actorUserId = uuidSchema.parse(actorUserIdInput)
       const resolvedAt = status === 'RESOLVED' ? now() : null
 
-      return database.$transaction(async transaction => {
+      return database.transaction(async transaction => {
         const updated = await transaction.feedback.updateMany({
           data: {
             resolvedAt,

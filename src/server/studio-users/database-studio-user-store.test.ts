@@ -39,7 +39,7 @@ function setup(
     },
   }
   const database = {
-    $transaction: vi.fn(async callback => callback(transaction)),
+    transaction: vi.fn(async callback => callback(transaction)),
     user: {findMany: vi.fn().mockResolvedValue([])},
   }
 
@@ -108,7 +108,9 @@ describe('database Studio user store', () => {
     expect(outbox).not.toContain('token=')
 
     expect(transaction.verificationToken.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({token: expect.stringMatching(/^[a-f0-9]{64}$/u)}),
+      data: expect.objectContaining({
+        token: expect.stringMatching(/^[a-f0-9]{64}$/u),
+      }),
     })
   })
 

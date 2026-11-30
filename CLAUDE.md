@@ -20,10 +20,10 @@ must not be presented as verified biographical or artwork data.
 
 - Next.js App Router, React and strict TypeScript
 - pnpm (use the version declared by `packageManager`)
-- PostgreSQL through Prisma
+- PostgreSQL through Drizzle ORM and postgres-js
 - Garage through the S3-compatible storage adapter
 - Resend for transactional email and Studio magic links
-- NextAuth + Prisma adapter only for private Studio sessions
+- NextAuth + Drizzle adapter only for private Studio sessions
 - Tailwind CSS, Radix primitives and shadcn-style components
 - next-intl with `en`, `tr`, `ru` and `ky` public locales (`kg` is the legacy
   message-catalog alias)
@@ -36,7 +36,10 @@ storefront behavior or a second CMS.
 - Prefer Server Components; add client components only for real interaction.
 - Validate every external input with a schema at the system boundary.
 - Keep database access behind repositories and business rules in services.
-- Use Prisma transactions for multi-record state changes.
+- Use PostgreSQL transactions for multi-record state changes.
+- Generate migrations with `pnpm db:generate`, then review the generated SQL.
+- Apply them with `pnpm db:migrate:deploy` and the separate `MIGRATION_DATABASE_URL`.
+  Keep the dedicated app role in `DATABASE_URL` and keep Coolify startup migrations disabled.
 - Store media metadata in PostgreSQL and objects in Garage; never expose Garage
   credentials or raw private object keys.
 - Use the transactional outbox for delivery work and keep handlers idempotent.

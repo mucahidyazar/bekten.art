@@ -1,14 +1,24 @@
+import {eq} from 'drizzle-orm'
+
 import {auth} from '@/auth'
-import {prisma} from '@/lib/db'
+import {db} from '@/db'
+import {users} from '@/db/schema'
 
 import {createStudioAccess} from './roles'
 
 const configuredStudioAccess = createStudioAccess({
   async findUserById(userId: string) {
-    return prisma.user.findUnique({
-      select: {id: true, role: true, studioStatus: true},
-      where: {id: userId},
-    })
+    const [user] = await db()
+      .select({
+        id: users.id,
+        role: users.role,
+        studioStatus: users.studioStatus,
+      })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1)
+
+    return user ?? null
   },
   getSession: auth,
 })

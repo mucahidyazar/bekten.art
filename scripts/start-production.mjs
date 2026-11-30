@@ -17,8 +17,12 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 
 function run({arguments: arguments_, command, label}) {
   return new Promise((resolve, reject) => {
+    const environment = {...process.env}
+
+    if (label !== 'database migrations')
+      delete environment.MIGRATION_DATABASE_URL
     const child = spawn(command, arguments_, {
-      env: process.env,
+      env: environment,
       stdio: 'inherit',
     })
 

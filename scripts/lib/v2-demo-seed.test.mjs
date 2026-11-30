@@ -107,7 +107,7 @@ function databaseFixture({contentCreated = true, existingMedia = []} = {}) {
     outboxJob: {create: vi.fn().mockResolvedValue({id: 'outbox-1'})},
   }
   const database = {
-    $transaction: vi.fn(callback => callback(transaction)),
+    transaction: vi.fn(callback => callback(transaction)),
     mediaObject: {
       createMany: vi.fn().mockResolvedValue({count: 1}),
       findMany: vi.fn().mockResolvedValue(existingMedia),
@@ -203,13 +203,17 @@ describe('V2 demo seed', () => {
         .every(placement => !Object.hasOwn(placement, 'focalPoint')),
     ).toBe(true)
     expect(
-      plan.content.every(item => typeof item.row.translationGroupId === 'string'),
+      plan.content.every(
+        item => typeof item.row.translationGroupId === 'string',
+      ),
     ).toBe(true)
     expect(
       plan.content
         .filter(item => item.entityType === 'ARTWORK')
-        .reduce((groups, item) => groups.add(item.row.translationGroupId), new Set())
-        .size,
+        .reduce(
+          (groups, item) => groups.add(item.row.translationGroupId),
+          new Set(),
+        ).size,
     ).toBe(3)
   })
 
@@ -259,9 +263,7 @@ describe('V2 demo seed', () => {
         snapshot: item.revision.snapshot,
       })),
     )
-    const artist = plan.content.find(
-      item => item.identity === 'PAGE:en:about',
-    )
+    const artist = plan.content.find(item => item.identity === 'PAGE:en:about')
     const exhibition = plan.content.find(
       item => item.identity === 'EXHIBITION:en:earth-memory',
     )

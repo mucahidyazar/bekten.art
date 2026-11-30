@@ -35,7 +35,7 @@ describe('V2 demo seed runner', () => {
     expect(source).not.toContain("import 'dotenv/config'")
   })
 
-  it('ships the isolated Prisma and Garage runtime in the production image', async () => {
+  it('ships the isolated Drizzle and Garage runtime in the production image', async () => {
     const [dockerfile, runtimePackage] = await Promise.all([
       readFile(resolve(process.cwd(), 'Dockerfile.prod'), 'utf8'),
       readFile(
@@ -46,8 +46,8 @@ describe('V2 demo seed runner', () => {
 
     expect(runtimePackage.dependencies).toMatchObject({
       '@aws-sdk/client-s3': expect.any(String),
-      '@prisma/adapter-pg': expect.any(String),
-      '@prisma/client': expect.any(String),
+      'drizzle-orm': expect.any(String),
+      postgres: expect.any(String),
     })
     expect(dockerfile).toContain('FROM base AS seed-runtime')
     expect(dockerfile).toContain(

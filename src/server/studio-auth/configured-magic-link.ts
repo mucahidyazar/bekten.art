@@ -1,4 +1,4 @@
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 import {getRequiredAuthSecret} from '@/server/auth/request-context'
 
 import {createDatabaseStudioMagicLinkStore} from './database-store'
@@ -6,8 +6,8 @@ import {createStudioMagicLinkCoordinator} from './magic-link-coordinator'
 import {createStudioMagicLinkSealer} from './sealed-link'
 
 const store = createDatabaseStudioMagicLinkStore({
-  $transaction: callback =>
-    prisma.$transaction(transaction =>
+  transaction: callback =>
+    projectQueries.transaction(transaction =>
       callback({
         auditEvent: {
           create: args => transaction.auditEvent.create(args as never),

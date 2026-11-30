@@ -1037,7 +1037,7 @@ async function executeDemoSeedPlanUnchecked({
   let existing = 0
 
   for (const item of contentItems) {
-    const outcome = await database.$transaction(async transaction => {
+    const outcome = await database.transaction(async transaction => {
       const delegate = transaction[item.delegate]
 
       if (!delegate || typeof delegate.createMany !== 'function') {

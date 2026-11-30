@@ -57,13 +57,8 @@ export function createProductionStartupPlan(environment) {
   ]
   const migrationPlan = [
     Object.freeze({
-      arguments: [
-        'migrate',
-        'deploy',
-        '--config',
-        './scripts/migration-runtime/prisma.config.ts',
-      ],
-      command: './scripts/migration-runtime/node_modules/.bin/prisma',
+      arguments: ['scripts/db/migrate.mjs'],
+      command: process.execPath,
       label: 'database migrations',
     }),
   ]
@@ -75,7 +70,7 @@ export function createProductionStartupPlan(environment) {
     }),
   ]
 
-  if (value(environment, 'RUN_MIGRATIONS_ON_START') === 'false') {
+  if (value(environment, 'RUN_MIGRATIONS_ON_START') !== 'true') {
     return Object.freeze(serverPlan)
   }
 
@@ -97,6 +92,13 @@ export function validateProductionStartupEnvironment(environment) {
 
   if (!/^postgres(?:ql)?:\/\//u.test(value(environment, 'DATABASE_URL'))) {
     errors.push('DATABASE_URL')
+  }
+
+  if (
+    value(environment, 'RUN_MIGRATIONS_ON_START') === 'true' &&
+    !/^postgres(?:ql)?:\/\//u.test(value(environment, 'MIGRATION_DATABASE_URL'))
+  ) {
+    errors.push('MIGRATION_DATABASE_URL')
   }
 
   if (value(environment, 'NEXTAUTH_SECRET').length < 32) {

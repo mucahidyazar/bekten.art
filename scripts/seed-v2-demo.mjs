@@ -10,9 +10,8 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3'
-import {PrismaPg} from '@prisma/adapter-pg'
-import {PrismaClient} from '@prisma/client'
 
+import {connectDatabase} from './db/connect.mjs'
 import {
   assertDemoSeedAllowed,
   executeDemoSeedPlan,
@@ -109,10 +108,7 @@ export function createDatabase(environment) {
     throw new Error('V2_DEMO_DATABASE_CONFIGURATION_INVALID')
   }
 
-  return new PrismaClient({
-    adapter: new PrismaPg({connectionString}),
-    log: ['error'],
-  })
+  return connectDatabase(connectionString)
 }
 
 export function createGarageClient(configuration) {
@@ -246,7 +242,7 @@ async function runDemoSeedUnchecked(environment) {
     })
   } finally {
     client.destroy()
-    await database.$disconnect()
+    await database.close()
   }
 }
 

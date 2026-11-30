@@ -35,11 +35,19 @@ application enforces the same limit before parsing the form body.
 
 ## Deploy
 
-The container entrypoint validates the production contract, proves legacy V1
-media/content has a typed V2 target, performs `prisma migrate deploy` and starts
-the standalone server only if every gate succeeds. The application has no legacy
-object-storage startup mode or fallback; all media reads and writes use the
-private Garage bucket through the typed media catalog.
+Keep `DATABASE_URL` in Coolify scoped to the dedicated Bekten application role.
+Run `pnpm db:migrate:deploy` with the separate `MIGRATION_DATABASE_URL` from the
+release checkout before deploying a schema change. For the initial Drizzle
+baseline, the command validates the complete existing schema and the previous
+migration ledger before recording the new baseline. Inspect any reported
+mismatch against the restored backup before retrying.
+
+The container entrypoint validates the production contract and starts the
+standalone server. Set `RUN_MIGRATIONS_ON_START=false` in Coolify. The opt-in
+startup mode is available for environments with a separate migration credential
+and runs the V2 preflight before the Drizzle migrator. The server process receives
+the runtime connection only. Media reads and writes use the private Garage bucket
+and the typed media catalog.
 
 Configure Coolify's health check to `/api/ready`. `/api/health` remains the
 dependency-free liveness endpoint for diagnostics, but it must not be used as a

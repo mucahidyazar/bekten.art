@@ -2,7 +2,7 @@ import {randomUUID} from 'crypto'
 
 import {NextResponse} from 'next/server'
 
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 import {isSameOriginMutation} from '@/server/auth/mutation-origin'
 import {
   createConfiguredS3Client,
@@ -181,7 +181,7 @@ function isUploadedFile(value: FormDataEntryValue | null): value is File {
 }
 
 async function markMediaFailed(id: string) {
-  await prisma.mediaObject
+  await projectQueries.mediaObject
     .update({data: {status: 'FAILED'}, where: {id}})
     .catch(() => console.error('Unable to mark failed media upload'))
 }
@@ -199,7 +199,7 @@ export async function DELETE(request: Request) {
     const {searchParams} = new URL(request.url)
     const fileId = validateMediaId(searchParams.get('id') || '')
 
-    const media = await prisma.mediaObject.findUnique({
+    const media = await projectQueries.mediaObject.findUnique({
       include: {_count: {select: {contentPlacements: true}}},
       where: {id: fileId},
     })
@@ -224,7 +224,7 @@ export async function DELETE(request: Request) {
 
     const safeObjectKey = validateStorageObjectKey(objectKey)
 
-    await prisma.mediaObject.update({
+    await projectQueries.mediaObject.update({
       data: {status: 'FAILED'},
       where: {id: fileId},
     })
@@ -235,7 +235,7 @@ export async function DELETE(request: Request) {
       throw new StorageUnavailableError()
     }
 
-    await prisma.$transaction(async transaction => {
+    await projectQueries.transaction(async transaction => {
       await transaction.mediaObject.deleteMany({where: {id: fileId}})
       await transaction.auditEvent.create({
         data: {
@@ -276,7 +276,7 @@ export async function GET(request: Request) {
     const cursorCandidate = searchParams.get('cursor')
     const cursor = cursorCandidate ? validateMediaId(cursorCandidate) : null
 
-    const files = await prisma.mediaObject.findMany({
+    const files = await projectQueries.mediaObject.findMany({
       ...(cursor ? {cursor: {id: cursor}, skip: 1} : {}),
       orderBy: [{createdAt: 'desc'}, {id: 'desc'}],
       take: limit + 1,
@@ -348,13 +348,16 @@ export async function POST(request: Request) {
     }
 
     if (folderId) {
-      const mediaFolder = await prisma.mediaFolder.findUnique({
+      const mediaFolder = await projectQueries.mediaFolder.findUnique({
         select: {id: true},
         where: {id: folderId},
       })
 
       if (!mediaFolder) {
-        return NextResponse.json({error: 'Media folder not found'}, {status: 404})
+        return NextResponse.json(
+          {error: 'Media folder not found'},
+          {status: 404},
+        )
       }
     }
 
@@ -362,7 +365,7 @@ export async function POST(request: Request) {
     const {storage} = getObjectStorage()
     const id = randomUUID()
 
-    await prisma.mediaObject.create({
+    await projectQueries.mediaObject.create({
       data: {
         checksumSha256: prepared.checksumSha256Hex,
         displayName: prepared.originalFileName,
@@ -392,7 +395,7 @@ export async function POST(request: Request) {
     let savedFile
 
     try {
-      savedFile = await prisma.$transaction(async transaction => {
+      savedFile = await projectQueries.transaction(async transaction => {
         const media = await transaction.mediaObject.update({
           data: {status: 'READY'},
           where: {id, status: 'UPLOADING'},

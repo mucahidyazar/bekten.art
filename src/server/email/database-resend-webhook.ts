@@ -3,7 +3,7 @@ import {z} from 'zod'
 import type {ResendWebhookStore} from './resend-webhook'
 
 type Database = Readonly<{
-  $queryRaw: <Result>(
+  queryRows: <Result>(
     strings: TemplateStringsArray,
     ...values: readonly unknown[]
   ) => Promise<Result>
@@ -19,7 +19,7 @@ export function createDatabaseResendWebhookStore(
 ): ResendWebhookStore {
   return Object.freeze({
     async record(input) {
-      const rows = await database.$queryRaw<unknown[]>`
+      const rows = await database.queryRows<unknown[]>`
         WITH inserted AS (
           INSERT INTO email_webhook_events (
             id,

@@ -5,8 +5,8 @@ const mocks = vi.hoisted(() => ({
   mediaFindUnique: vi.fn(),
 }))
 
-vi.mock('@/lib/db', () => ({
-  prisma: {
+vi.mock('@/db/queries', () => ({
+  projectQueries: {
     mediaObject: {findUnique: mocks.mediaFindUnique},
   },
 }))
@@ -84,7 +84,9 @@ describe('GET /api/media/[id]', () => {
   })
 
   it('maps database outages to a safe temporary response', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined)
 
     mocks.mediaFindUnique.mockRejectedValue(new Error('database host detail'))
 
@@ -95,7 +97,9 @@ describe('GET /api/media/[id]', () => {
   })
 
   it('maps signing or storage configuration failures to a safe 503 response', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined)
 
     mocks.mediaFindUnique.mockResolvedValue({
       mimeType: 'image/webp',

@@ -3,7 +3,8 @@ import {createHash} from 'node:crypto'
 const SEED_CONFIRMATION = 'bekten-art-verified-public-sources'
 
 function deepFreeze(value) {
-  if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value
+  if (!value || typeof value !== 'object' || Object.isFrozen(value))
+    return value
 
   for (const child of Object.values(value)) deepFreeze(child)
 
@@ -12,8 +13,7 @@ function deepFreeze(value) {
 
 const verifiedPublicSources = deepFreeze([
   {
-    body:
-      'B’Art Contemporary and the Bishkek International Women’s Club welcomed more than one hundred visitors into a former Soviet-era art factory for an open studio tour. Bekten Usubaliev was among the participating Kyrgyz artists who met visitors and presented paintings, drawings and sculpture.',
+    body: 'B’Art Contemporary and the Bishkek International Women’s Club welcomed more than one hundred visitors into a former Soviet-era art factory for an open studio tour. Bekten Usubaliev was among the participating Kyrgyz artists who met visitors and presented paintings, drawings and sculpture.',
     city: 'Bishkek',
     country: 'Kyrgyzstan',
     excerpt:
@@ -27,8 +27,7 @@ const verifiedPublicSources = deepFreeze([
     venue: 'B’Art Contemporary studios',
   },
   {
-    body:
-      'An international TÜRKSOY plein-air programme in Aksaray brought together painters and graphic artists from eighteen countries. The resulting exhibition included five works made by Bekten Usubaliev in Aksaray, among them Hamam in Aksaray, The Old Mill and Scarlet Poppies of Belimçik.',
+    body: 'An international TÜRKSOY plein-air programme in Aksaray brought together painters and graphic artists from eighteen countries. The resulting exhibition included five works made by Bekten Usubaliev in Aksaray, among them Hamam in Aksaray, The Old Mill and Scarlet Poppies of Belimçik.',
     city: 'Aksaray',
     country: 'Türkiye',
     excerpt:
@@ -43,8 +42,7 @@ const verifiedPublicSources = deepFreeze([
     venue: 'Aksaray exhibition hall',
   },
   {
-    body:
-      'The second part of Ten Stops on the Great Silk Road brought together ten Kyrgyz painters at Gallery M. Bekten Usubaliev participated in the exhibition, which used landscapes, portraits and scenes of historic trade routes to connect cultural memory across East and West.',
+    body: 'The second part of Ten Stops on the Great Silk Road brought together ten Kyrgyz painters at Gallery M. Bekten Usubaliev participated in the exhibition, which used landscapes, portraits and scenes of historic trade routes to connect cultural memory across East and West.',
     city: 'Bishkek',
     country: 'Kyrgyzstan',
     excerpt:
@@ -59,8 +57,7 @@ const verifiedPublicSources = deepFreeze([
     venue: 'Gallery M',
   },
   {
-    body:
-      'Gallery M presented Spring Inspiration, a group exhibition of Kyrgyz painters. The public programme listed Bekten Usubaliev among the participating artists, together with Sapar Osmonaliev, Almagul Bolokova, Ormonali Idirisov and other artists working in Kyrgyzstan.',
+    body: 'Gallery M presented Spring Inspiration, a group exhibition of Kyrgyz painters. The public programme listed Bekten Usubaliev among the participating artists, together with Sapar Osmonaliev, Almagul Bolokova, Ormonali Idirisov and other artists working in Kyrgyzstan.',
     city: 'Bishkek',
     country: 'Kyrgyzstan',
     excerpt:
@@ -296,7 +293,7 @@ async function executeVerifiedPublicSourceSeed({database, environment}) {
   let preserved = 0
 
   for (const item of plan) {
-    const result = await database.$transaction(async transaction => {
+    const result = await database.transaction(async transaction => {
       const exhibition = await createEntity(
         transaction,
         'exhibition',

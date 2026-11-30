@@ -35,7 +35,7 @@ type StudioUserTransaction = Readonly<{
 }>
 
 type StudioUserDatabase = Readonly<{
-  $transaction: <Result>(
+  transaction: <Result>(
     callback: (transaction: StudioUserTransaction) => Promise<Result>,
     options?: Readonly<{isolationLevel: 'Serializable'}>,
   ) => Promise<Result>
@@ -150,7 +150,7 @@ export function createDatabaseStudioUserStore(
 
   return Object.freeze({
     async changeRole(input: StudioRoleInput) {
-      return database.$transaction(async transaction => {
+      return database.transaction(async transaction => {
         const target = await requireTarget(transaction, input.id)
 
         if (isOwnerRole(target.role) && input.role === 'EDITOR') {
@@ -177,7 +177,7 @@ export function createDatabaseStudioUserStore(
       }, {isolationLevel: 'Serializable'})
     },
     async changeStatus(input: StudioStatusInput) {
-      return database.$transaction(async transaction => {
+      return database.transaction(async transaction => {
         const target = await requireTarget(transaction, input.id)
 
         if (input.status === 'SUSPENDED') {
@@ -208,7 +208,7 @@ export function createDatabaseStudioUserStore(
       }, {isolationLevel: 'Serializable'})
     },
     async invite(input: StudioInviteInput) {
-      return database.$transaction(async transaction => {
+      return database.transaction(async transaction => {
         const existing = await transaction.user.findUnique({
           select: {
             email: true,
@@ -277,7 +277,7 @@ export function createDatabaseStudioUserStore(
         where: {role: {in: ['EDITOR', 'OWNER', 'ADMIN']}},
       }),
     async resendInvite(input: StudioResendInput) {
-      return database.$transaction(async transaction => {
+      return database.transaction(async transaction => {
         const target = await requireTarget(transaction, input.id)
 
         if (target.studioStatus !== 'INVITED') {

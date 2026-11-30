@@ -26,7 +26,7 @@ function databaseWithUser(
     verificationToken: {create: vi.fn().mockResolvedValue(input.verification)},
   }
   const database = {
-    $transaction: vi.fn(async callback => callback(transaction)),
+    transaction: vi.fn(async callback => callback(transaction)),
   }
 
   return {database, transaction}
@@ -58,9 +58,9 @@ describe('database Studio magic-link store', () => {
           type: 'studio.magic-link.requested',
         },
       })
-      expect(JSON.stringify(transaction.outboxJob.create.mock.calls)).not.toContain(
-        'token=secret',
-      )
+      expect(
+        JSON.stringify(transaction.outboxJob.create.mock.calls),
+      ).not.toContain('token=secret')
       expect(transaction.auditEvent.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           action: 'studio.magic-link.requested',

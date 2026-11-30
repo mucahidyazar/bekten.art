@@ -1,3 +1,5 @@
+import {fileURLToPath} from 'node:url'
+
 import react from '@vitejs/plugin-react'
 import {configDefaults, defineConfig} from 'vitest/config'
 
@@ -5,6 +7,11 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     tsconfigPaths: true,
+    alias: {
+      'server-only': fileURLToPath(
+        new URL('./src/test/server-only.ts', import.meta.url),
+      ),
+    },
   },
   test: {
     coverage: {
@@ -61,12 +68,7 @@ export default defineConfig({
     environment: 'jsdom',
     exclude: [...configDefaults.exclude],
     globals: true,
-    include: [
-      'prisma/**/*.test.ts',
-      'scripts/**/*.test.mjs',
-      'src/**/*.test.ts',
-      'src/**/*.test.tsx',
-    ],
+    include: ['scripts/**/*.test.mjs', 'src/**/*.test.ts', 'src/**/*.test.tsx'],
     setupFiles: ['./src/test/setup.ts'],
   },
 })

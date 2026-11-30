@@ -42,7 +42,7 @@ type EditorialPublishingDatabaseTransaction = Readonly<{
 }>
 
 export type EditorialPublishingDatabase = Readonly<{
-  $transaction: <Result>(
+  transaction: <Result>(
     callback: (
       transaction: EditorialPublishingDatabaseTransaction,
     ) => Promise<Result>,
@@ -151,9 +151,11 @@ export function createDatabaseEditorialPublishingRepository(
 ): EditorialPublishingRepository {
   return Object.freeze({
     withTransaction<Result>(
-      callback: (transaction: EditorialPublishingTransaction) => Promise<Result>,
+      callback: (
+        transaction: EditorialPublishingTransaction,
+      ) => Promise<Result>,
     ) {
-      return database.$transaction(async databaseTransaction => {
+      return database.transaction(async databaseTransaction => {
         async function findAggregate(input: {
           entityId: string
           entityType: EditorialEntityType

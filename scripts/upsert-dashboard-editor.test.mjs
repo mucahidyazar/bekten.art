@@ -65,7 +65,7 @@ describe('dashboard editor upsert', () => {
     })
     const transaction = {user: {updateMany, upsert}}
     const database = {
-      $transaction: vi.fn(callback => callback(transaction)),
+      transaction: vi.fn(callback => callback(transaction)),
     }
 
     await upsertDashboardEditor(database, normalizedEmail)
@@ -94,7 +94,7 @@ describe('dashboard editor upsert', () => {
         upsert: vi.fn().mockResolvedValue({email: normalizedEmail, role}),
       },
     }
-    const database = {$transaction: vi.fn(callback => callback(transaction))}
+    const database = {transaction: vi.fn(callback => callback(transaction))}
 
     await expect(
       upsertDashboardEditor(database, normalizedEmail),

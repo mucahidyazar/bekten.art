@@ -1,4 +1,4 @@
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 
 import {
   createOperationalRepository,
@@ -6,5 +6,5 @@ import {
 } from './operational-repository'
 
 export const operationalRepository = createOperationalRepository(
-  prisma as unknown as OperationalDatabase,
+  projectQueries as unknown as OperationalDatabase,
 )

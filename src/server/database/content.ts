@@ -1,4 +1,4 @@
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 import {
   createContentService,
   createDatabaseContentRepository,
@@ -6,7 +6,7 @@ import {
 } from '@/server/content'
 
 export const contentRepository = createDatabaseContentRepository(
-  prisma as unknown as ContentDatabase,
+  projectQueries as unknown as ContentDatabase,
 )
 
 export const contentService = createContentService(contentRepository)

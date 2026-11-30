@@ -1,6 +1,6 @@
 import {Resend} from 'resend'
 
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 
 import {createDatabaseResendWebhookStore} from './database-resend-webhook'
 import {createResendWebhookService} from './resend-webhook'
@@ -27,7 +27,7 @@ export function getConfiguredResendWebhookService() {
         return resend.webhooks.verify({...input, webhookSecret})
       },
     },
-    createDatabaseResendWebhookStore(prisma),
+    createDatabaseResendWebhookStore(projectQueries),
   )
 
   return configured

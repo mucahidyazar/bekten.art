@@ -1,4 +1,4 @@
-import {prisma} from '@/lib/db'
+import {projectQueries} from '@/db/queries'
 import {configuredSiteLocaleService} from '@/server/site-locales/configured-site-locales'
 
 import {createDatabaseTranslationRepository} from './database-translation-repository'
@@ -10,8 +10,8 @@ import type {TranslationDatabase} from './database-translation-repository'
 import type {TranslationLocale} from './translation-service'
 
 const translationDatabase: TranslationDatabase = {
-  $transaction: callback =>
-    prisma.$transaction(transaction =>
+  transaction: callback =>
+    projectQueries.transaction(transaction =>
       callback({
         auditEvent: {
           create: arguments_ =>
@@ -27,7 +27,7 @@ const translationDatabase: TranslationDatabase = {
     ),
   uiTranslationOverride: {
     findMany: arguments_ =>
-      prisma.uiTranslationOverride.findMany(arguments_ as never),
+      projectQueries.uiTranslationOverride.findMany(arguments_ as never),
   },
 }
 

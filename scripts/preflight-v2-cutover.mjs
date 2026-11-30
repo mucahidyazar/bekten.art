@@ -2,13 +2,10 @@ import {createHash} from 'node:crypto'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
-import {PrismaPg} from '@prisma/adapter-pg'
-import {PrismaClient} from '@prisma/client'
+import postgres from 'postgres'
 
-const CONTENT_REMOVAL_MIGRATION =
-  '20260809220000_remove_legacy_content'
-const STORAGE_REMOVAL_MIGRATION =
-  '20260809210000_remove_legacy_storage'
+const CONTENT_REMOVAL_MIGRATION = '20260809220000_remove_legacy_content'
+const STORAGE_REMOVAL_MIGRATION = '20260809210000_remove_legacy_storage'
 const SUPPORTED_LOCALES = Object.freeze(['en', 'tr', 'ru', 'ky'])
 const LEGACY_CONTENT_TARGETS = Object.freeze({
   artist: Object.freeze({prefix: 'artist-stat', table: 'artist_stats'}),
@@ -109,9 +106,9 @@ function assertV2CutoverSafe(report) {
 }
 
 async function tableExists(database, table) {
-  const rows = await database.$queryRawUnsafe(
+  const rows = await database.unsafe(
     'SELECT to_regclass($1) IS NOT NULL AS "exists"',
-    `public.${table}`,
+    [`public.${table}`],
   )
 
   return rows[0]?.exists === true
@@ -120,7 +117,7 @@ async function tableExists(database, table) {
 async function completedMigrations(database) {
   if (!(await tableExists(database, '_prisma_migrations'))) return new Set()
 
-  const rows = await database.$queryRawUnsafe(
+  const rows = await database.unsafe(
     'SELECT migration_name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL',
   )
 
@@ -137,10 +134,10 @@ async function inspectLegacyStorage(database, removalApplied) {
 
   const mediaTableExists = await tableExists(database, 'media_objects')
   const rows = mediaTableExists
-    ? await database.$queryRawUnsafe(
+    ? await database.unsafe(
         'SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE media.id IS NULL) AS unmapped FROM "uploaded_files" AS legacy LEFT JOIN "media_objects" AS media ON media.id = legacy.id',
       )
-    : await database.$queryRawUnsafe(
+    : await database.unsafe(
         'SELECT COUNT(*) AS total, COUNT(*) AS unmapped FROM "uploaded_files"',
       )
 
@@ -161,7 +158,7 @@ async function inspectLegacyContent(database, removalApplied) {
     })
   }
 
-  const rows = await database.$queryRawUnsafe(
+  const rows = await database.unsafe(
     'SELECT id::text, section_type::text, data FROM "section_data"',
   )
   const targets = expectedLegacyContentTargets(rows)
@@ -173,14 +170,11 @@ async function inspectLegacyContent(database, removalApplied) {
       continue
     }
 
-    const existingRows = await database.$queryRawUnsafe(
+    const existingRows = await database.unsafe(
       `SELECT id::text FROM "${table}"`,
     )
 
-    existingIdsByTable.set(
-      table,
-      new Set(existingRows.map(row => row.id)),
-    )
+    existingIdsByTable.set(table, new Set(existingRows.map(row => row.id)))
   }
 
   return Object.freeze({
@@ -215,9 +209,10 @@ function createDatabase(environment) {
     throw new Error('V2_CUTOVER_DATABASE_CONFIGURATION_INVALID')
   }
 
-  return new PrismaClient({
-    adapter: new PrismaPg({connectionString}),
-    log: ['error'],
+  return postgres(connectionString, {
+    max: 1,
+    connect_timeout: 5,
+    onnotice: () => undefined,
   })
 }
 
@@ -231,7 +226,7 @@ async function runV2CutoverPreflight(environment = process.env) {
 
     return report
   } finally {
-    await database.$disconnect()
+    await database.end({timeout: 5})
   }
 }
 
@@ -255,7 +250,8 @@ if (entryUrl === import.meta.url) {
     })
     .catch(error => {
       console.error(
-        error instanceof Error && /^V2_CUTOVER_[A-Z0-9_:]+$/u.test(error.message)
+        error instanceof Error &&
+          /^V2_CUTOVER_[A-Z0-9_:]+$/u.test(error.message)
           ? error.message
           : 'V2_CUTOVER_PREFLIGHT_FAILED',
       )
