@@ -1,11 +1,8 @@
-import {type CheerioAPI, load} from 'cheerio'
+import {parse} from 'parse5'
 
 import {consumeConfiguredRateLimit} from '@/server/auth/configured-rate-limit'
 import {isSameOriginMutation} from '@/server/auth/mutation-origin'
-import {
-  getClientAddress,
-  shouldTrustProxy,
-} from '@/server/auth/request-context'
+import {getClientAddress, shouldTrustProxy} from '@/server/auth/request-context'
 import {
   InvalidRequestBodyError,
   readBoundedText,
@@ -57,17 +54,17 @@ export async function POST(request: Request) {
     }
 
     const result = await fetchSafeHtml(target)
-    const document = load(result.html)
+    const metadata = readMetadata(result.html)
 
     return json(
       {
         data: {
           description: normalizeText(
-            document('meta[name="description"]').attr('content'),
+            metadata.description,
             MAX_DESCRIPTION_LENGTH,
           ),
-          image: readPreviewImage(document, result.finalUrl),
-          title: normalizeText(getTitle(document), MAX_TITLE_LENGTH),
+          image: readPreviewImage(metadata.image, result.finalUrl),
+          title: normalizeText(metadata.title, MAX_TITLE_LENGTH),
           url: result.finalUrl.href,
         },
       },
@@ -81,7 +78,8 @@ export async function POST(request: Request) {
     if (
       error instanceof InvalidRequestBodyError ||
       error instanceof SyntaxError ||
-      (error instanceof LinkPreviewSecurityError && error.kind === 'invalid-url')
+      (error instanceof LinkPreviewSecurityError &&
+        error.kind === 'invalid-url')
     ) {
       return json({message: 'A valid link is required.'}, 400)
     }
@@ -120,11 +118,9 @@ function json(payload: unknown, status: number, headers?: HeadersInit) {
 }
 
 function tooManyRequests(retryAfterSeconds: number) {
-  return json(
-    {message: 'Too many requests. Please try again later.'},
-    429,
-    {'Retry-After': String(retryAfterSeconds)},
-  )
+  return json({message: 'Too many requests. Please try again later.'}, 429, {
+    'Retry-After': String(retryAfterSeconds),
+  })
 }
 
 function normalizeTargetHost(target: URL) {
@@ -151,12 +147,53 @@ function readLink(payload: unknown): string {
   return payload.link.trim()
 }
 
-function readPreviewImage(document: CheerioAPI, baseUrl: URL) {
-  const candidate =
-    document('meta[property="og:image"]').attr('content') ||
-    document('meta[name="twitter:image"]').attr('content') ||
-    document('meta[itemprop="image"]').attr('content')
+// Read HTML in document order without evaluating scripts or following embedded links.
+function readMetadata(html: string) {
+  const pending = parse(html).childNodes.slice().reverse()
+  const meta = new Map<string, string | undefined>()
+  const titles: string[] = []
 
+  while (pending.length) {
+    const node = pending.pop()
+
+    if (!node || !('tagName' in node)) continue
+
+    if (node.tagName === 'meta') {
+      const content = node.attrs.find(attr => attr.name === 'content')?.value
+
+      for (const {name, value} of node.attrs) {
+        if (name !== 'name' && name !== 'property' && name !== 'itemprop')
+          continue
+
+        const key = `${name}:${value.toLowerCase()}`
+
+        if (!meta.has(key)) meta.set(key, content)
+      }
+    } else if (node.tagName === 'title') {
+      for (const child of node.childNodes) {
+        if ('value' in child) titles.push(child.value)
+      }
+    }
+
+    for (let index = node.childNodes.length - 1; index >= 0; index--) {
+      pending.push(node.childNodes[index])
+    }
+  }
+
+  return {
+    description: meta.get('name:description'),
+    image:
+      meta.get('property:og:image') ||
+      meta.get('name:twitter:image') ||
+      meta.get('itemprop:image'),
+    title:
+      meta.get('property:og:title') ||
+      meta.get('name:og:title') ||
+      titles.join(''),
+  }
+}
+
+function readPreviewImage(candidate: string | undefined, baseUrl: URL) {
   if (!candidate) return undefined
 
   try {
@@ -164,18 +201,6 @@ function readPreviewImage(document: CheerioAPI, baseUrl: URL) {
   } catch {
     return undefined
   }
-}
-
-function metaTagContent(document: CheerioAPI, type: string, attribute: string) {
-  return document(`meta[${attribute}='${type}']`).attr('content')
-}
-
-function getTitle(document: CheerioAPI) {
-  return (
-    metaTagContent(document, 'og:title', 'property') ||
-    metaTagContent(document, 'og:title', 'name') ||
-    document('title').text()
-  )
 }
 
 function normalizeText(value: string | undefined, maxLength: number) {

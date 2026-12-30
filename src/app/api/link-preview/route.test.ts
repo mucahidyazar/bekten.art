@@ -10,9 +10,10 @@ vi.mock('@/server/auth/configured-rate-limit', () => ({
 }))
 
 vi.mock('../../../server/security/safe-link-preview', async importOriginal => {
-  const actual = await importOriginal<
-    typeof import('../../../server/security/safe-link-preview')
-  >()
+  const actual =
+    await importOriginal<
+      typeof import('../../../server/security/safe-link-preview')
+    >()
 
   return {...actual, fetchSafeHtml: fetchSafeHtmlMock}
 })
@@ -136,6 +137,47 @@ describe('POST /api/link-preview', () => {
 
     expect(response.status).toBe(413)
     expect(fetchSafeHtmlMock).not.toHaveBeenCalled()
+  })
+
+  it('prefers the first Open Graph value, decodes entities and ignores markup in scripts', async () => {
+    fetchSafeHtmlMock.mockResolvedValue({
+      contentType: 'text/html',
+      finalUrl: new URL('https://example.com/news/index'),
+      html: `
+        <title>Page title</title>
+        <script>const example = '<meta property="og:title" content="Not metadata">'</script>
+        <meta name="og:title" content="Fallback">
+        <meta property="og:title" content="Art &amp; craft">
+        <meta property="og:title" content="Duplicate">
+        <meta name="twitter:image" content="cover.png">
+        <meta itemprop="image" content="/other.png">
+      `,
+    })
+
+    const response = await POST(post({link: 'https://example.com/news'}))
+
+    await expect(response.json()).resolves.toEqual({
+      data: {
+        image: 'https://example.com/news/cover.png',
+        title: 'Art & craft',
+        url: 'https://example.com/news/index',
+      },
+    })
+  })
+
+  it('retains title limits and omits unusable image URLs', async () => {
+    fetchSafeHtmlMock.mockResolvedValue({
+      contentType: 'text/html',
+      finalUrl: new URL('https://example.com/'),
+      html: `<meta name="og:title" content="${'A'.repeat(240)}">
+        <meta itemprop="image" content="data:text/plain,unused">`,
+    })
+
+    const response = await POST(post({link: 'https://example.com/'}))
+
+    await expect(response.json()).resolves.toEqual({
+      data: {title: 'A'.repeat(200), url: 'https://example.com/'},
+    })
   })
 
   it('returns sanitized metadata from the guarded fetcher', async () => {
