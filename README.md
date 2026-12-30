@@ -58,7 +58,9 @@ pnpm e2e
 pnpm audit --prod --audit-level=high
 ```
 
-Coolify builds `Dockerfile.prod` after a push to `main`. The image build runs lint, type checks, tests, dependency audit and Chromium tests before producing the runtime image.
+Run `pnpm install --frozen-lockfile` to activate Husky in a new clone. Before every commit the hook exports the staged tree and uses local Docker to run lint and the Chromium suite against a disposable database with synthetic fixtures. Run `git hook run pre-commit` to repeat it. A failed check stops the commit.
+
+Coolify builds `Dockerfile.prod` after a push to `main`. The server runs migrations on a disposable database, lint, type checks, unit tests with coverage and a dependency audit. Browser tests stay on the developer workstation.
 
 ## Database and production
 

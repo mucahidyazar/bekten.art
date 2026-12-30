@@ -1,1 +1,17 @@
-pnpm lint
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+# Export the index, not the working tree. Unstaged files and local .env files stay out.
+umask 077
+snapshot=$(mktemp "${TMPDIR:-/tmp}/staged-e2e.XXXXXXXX")
+trap 'rm -f "$snapshot"' EXIT
+trap 'exit 1' HUP INT TERM
+tree=$(git write-tree)
+git archive --format=tar --output="$snapshot" "$tree"
+echo "Running local browser tests on staged tree $tree"
+docker build --progress=plain --file scripts/e2e.Dockerfile --build-arg "STAGED_TREE=$tree" - < "$snapshot"
+if [ "$(git write-tree)" != "$tree" ]; then
+  echo "The index changed during browser tests. Review the staged files and commit again." >&2
+  exit 1
+fi

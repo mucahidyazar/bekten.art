@@ -25,10 +25,10 @@ COPY scripts/seed-runtime/package.json ./scripts/seed-runtime/package.json
 RUN --mount=type=cache,id=bekten-pnpm-store,target=/pnpm/store,sharing=locked \
   pnpm --filter @bekten/seed-runtime deploy --prod /seed-runtime
 
-# Browser and migration checks use a disposable PostgreSQL instance inside the build.
+# Non-browser checks run against a disposable PostgreSQL database.
 FROM node:24-bookworm-slim AS verification
 WORKDIR /app
-ENV NEXT_TELEMETRY_DISABLED=1 PLAYWRIGHT_BROWSERS_PATH=/opt/playwright
+ENV NEXT_TELEMETRY_DISABLED=1
 RUN apt-get update \
   && apt-get install -y --no-install-recommends postgresql postgresql-client libpq-dev openssl \
   && rm -rf /var/lib/apt/lists/* \
@@ -40,7 +40,6 @@ RUN chown node:node /app
 USER node
 RUN pnpm install --frozen-lockfile
 USER root
-RUN /app/node_modules/.bin/playwright install --with-deps chromium
 COPY --chown=node:node . .
 USER node
 RUN pnpm audit --audit-level=high
